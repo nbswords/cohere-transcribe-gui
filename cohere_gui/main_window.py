@@ -1,0 +1,258 @@
+# coding:utf-8
+"""The main window: wires the pages to the model and the background workers."""
+
+import logging
+import os
+from dataclasses import dataclass
+from typing import List, Optional
+
+from PySide6.QtCore import Qt
+from qfluentwidgets import FluentIcon, FluentWindow, InfoBar, InfoBarPosition, MessageBox, NavigationItemPosition
+
+from cohere_asr.subtitle_writers import existing_targets, write_subtitles
+from cohere_asr.transcriber import CohereTranscriber, LoadOptions
+from cohere_asr.request import TranscriptionRequest
+from cohere_asr.transcript import Transcript
+
+from .i18n import tr
+from .model_page import ModelPage
+from .model_session import ModelSession
+from .results_page import ResultsPage
+from .settings import AppSettings, save_settings
+from .settings_page import SettingsPage
+from .transcribe_page import TranscribePage
+from .workers import TranscribeWorker
+
+
+@dataclass(frozen=True)
+class PendingBatch:
+    paths: List[str]
+    request: TranscriptionRequest
+
+
+log = logging.getLogger(__name__)
+
+
+class MainWindow(FluentWindow):
+    def __init__(self, settings: AppSettings, settings_file: str):
+        super().__init__()
+        self.settings = settings
+        self.settings_file = settings_file
+        self.model = ModelSession(self)
+        self.transcribe_worker: Optional[TranscribeWorker] = None
+        self.pending_batch: Optional[PendingBatch] = None  # Start was pressed before the model was loaded
+        self.finished_count = 0
+        self.failed_count = 0
+
+        self.model_page = ModelPage(self)
+        self.transcribe_page = TranscribePage(self)
+        self.results_page = ResultsPage(self)
+        self.settings_page = SettingsPage(settings_file, self)
+        self.pages = (self.model_page, self.transcribe_page, self.results_page, self.settings_page)
+        self._add_navigation()
+        self._connect_signals()
+        for page in self.pages:
+            page.apply_settings(settings)
+
+        self.setWindowTitle(tr("app.title"))
+        self.resize(1100, 820)
+        self.setAcceptDrops(True)
+
+    def _add_navigation(self) -> None:
+        self.addSubInterface(self.transcribe_page, FluentIcon.MICROPHONE, tr("nav.transcribe"))
+        self.addSubInterface(self.results_page, FluentIcon.EDIT, tr("nav.results"))
+        self.addSubInterface(self.model_page, FluentIcon.ROBOT, tr("nav.model"))
+        self.addSubInterface(self.settings_page, FluentIcon.SETTING, tr("nav.settings"),
+                             position=NavigationItemPosition.BOTTOM)
+
+    def _connect_signals(self) -> None:
+        self.model.loaded.connect(self._on_model_loaded)
+        self.model.failed.connect(self._on_model_failed)
+        self.model_page.load_requested.connect(self.load_model)
+        self.model_page.unload_requested.connect(self.unload_model)
+        self.transcribe_page.start_requested.connect(self.start_transcription)
+        self.transcribe_page.cancel_requested.connect(self.cancel_transcription)
+        self.results_page.export_requested.connect(self.export)
+        self.results_page.invalid_time.connect(lambda text: self._notify_error(tr("results.bad_time", value=text)))
+
+    # --- model ------------------------------------------------------------------------------------
+
+    def load_model(self) -> bool:
+        """Start loading the chosen model, unless a load is already running; False if the choice is invalid."""
+        if self.model.is_loading():
+            return True
+        problem = self.model_page.selection_problem()
+        if problem:
+            self._notify_error(problem)
+            return False
+        self.model_page.lock_controls()
+        self.model_page.show_status(tr("model.status.loading"))
+        self.model.load(self._chosen_load_options())
+        return True
+
+    def _chosen_load_options(self) -> LoadOptions:
+        return self.model_page.load_options(cache_dir=self.settings_page.cache_folder())
+
+    def unload_model(self) -> None:
+        if self.transcribe_worker is None and not self.model.is_loading():
+            self.model.release()
+            self.model_page.show_status(tr("model.status.none"))
+
+    def _on_model_loaded(self, transcriber: CohereTranscriber) -> None:
+        self.model_page.unlock_controls()
+        self.model_page.show_status(tr("model.status.loaded", model=os.path.basename(self.model_page.selected_model()),
+                                       device=transcriber.device.type.upper(),
+                                       precision=str(transcriber.dtype).replace("torch.", "")))
+        self._notify_success(tr("model.loaded"))
+        if self.pending_batch is not None:
+            batch, self.pending_batch = self.pending_batch, None
+            self._run_worker(batch)
+
+    def _on_model_failed(self, error: str) -> None:
+        log.error("model load failed: %s", error)
+        self.model_page.unlock_controls()
+        self.model_page.show_status(tr("model.status.none"))
+        if self.pending_batch is not None:
+            self.pending_batch = None
+            self.transcribe_page.stop_running()
+            self.transcribe_page.show_current_file("")
+        self._notify_error(error, title=tr("model.load_failed"))
+
+    # --- transcription ----------------------------------------------------------------------------
+
+    def start_transcription(self) -> None:
+        paths = self.transcribe_page.paths()
+        if not paths:
+            self._notify_error(tr("transcribe.no_files"))
+            return
+        # The files and options are fixed now, so edits made while the model loads do not change this batch.
+        batch = PendingBatch(paths, self.transcribe_page.request())
+        if self.model.has_loaded(self._chosen_load_options()):
+            self.transcribe_page.start_running()
+            self._run_worker(batch)
+            return
+        # Loading first (or reloading after the model, device or precision changed) is what the
+        # user expects from Start; the batch then begins by itself.
+        if self.load_model():
+            self.pending_batch = batch
+            self.transcribe_page.start_running()
+            self.transcribe_page.show_current_file(tr("model.status.loading"))
+
+    def cancel_transcription(self) -> None:
+        if self.transcribe_worker is not None:
+            self.transcribe_worker.cancel()
+        elif self.pending_batch is not None:
+            # The model keeps loading, but no batch starts when it is ready.
+            self.pending_batch = None
+            self.transcribe_page.stop_running()
+            self._show_batch_cancelled()
+
+    def _run_worker(self, batch: PendingBatch) -> None:
+        paths = batch.paths
+        self.finished_count = self.failed_count = 0
+        self.model_page.lock_controls()
+        worker = TranscribeWorker(self.model.transcriber, paths, batch.request, self)
+        worker.file_started.connect(lambda index, path: self.transcribe_page.show_current_file(
+            tr("transcribe.file_progress", index=index + 1, total=len(paths), name=os.path.basename(path))))
+        worker.progress.connect(self.transcribe_page.show_progress)
+        worker.file_done.connect(self._on_file_done)
+        worker.file_failed.connect(self._on_file_failed)
+        worker.batch_done.connect(self._on_batch_done)
+        worker.batch_cancelled.connect(self._on_batch_cancelled)
+        worker.finished.connect(worker.deleteLater)
+        self.transcribe_worker = worker
+        worker.start()
+
+    def _on_file_done(self, transcript: Transcript, seconds: float) -> None:
+        self.finished_count += 1
+        self.results_page.add_transcript(transcript)
+        self.transcribe_page.add_log_line(tr("transcribe.file_done", name=os.path.basename(transcript.source_path),
+                                             lines=len(transcript.lines), seconds=seconds))
+
+    def _on_file_failed(self, path: str, error: str) -> None:
+        log.error("transcription failed for %s: %s", path, error)
+        self.failed_count += 1
+        self.transcribe_page.add_log_line(tr("transcribe.file_failed", name=os.path.basename(path), error=error))
+
+    def _on_batch_done(self) -> None:
+        self._end_batch()
+        self.transcribe_page.show_current_file("")
+        self.transcribe_page.show_finished()
+        self._notify_success(tr("transcribe.finished_detail", done=self.finished_count, failed=self.failed_count),
+                             title=tr("transcribe.finished"))
+        if self.finished_count:
+            self.switchTo(self.results_page)
+
+    def _on_batch_cancelled(self) -> None:
+        self._end_batch()
+        self._show_batch_cancelled()
+
+    def _end_batch(self) -> None:
+        self.transcribe_worker = None
+        self.model_page.unlock_controls()
+        self.transcribe_page.stop_running()
+
+    def _show_batch_cancelled(self) -> None:
+        self.transcribe_page.show_current_file(tr("transcribe.cancelled"))
+
+    # --- export -----------------------------------------------------------------------------------
+
+    def export(self, transcripts: List[Transcript]) -> None:
+        options = self.results_page.export_options()
+        if not options.formats:
+            self._notify_error(tr("results.no_format"))
+            return
+        # Output names are given out over every result, so exporting one file alone picks the same
+        # name ("talk (2)") as exporting all of them, and never another recording's file.
+        everything = self.results_page.all_transcripts()
+        if not self._may_replace(existing_targets(transcripts, options, everything)):
+            return
+        try:
+            written = write_subtitles(transcripts, options, everything)
+        except OSError as error:
+            log.error("export failed: %s", error)
+            self._notify_error(str(error), title=tr("results.export_failed"))
+            return
+        self._notify_success("\n".join(written), title=tr("results.exported", count=len(written)))
+
+    def _may_replace(self, existing: List[str]) -> bool:
+        """Ask before an export replaces files, which may hold the user's own corrections."""
+        if not existing:
+            return True
+        names = "\n".join(os.path.basename(path) for path in existing[:10])
+        more = "\n…" if len(existing) > 10 else ""
+        question = MessageBox(tr("results.replace_title", count=len(existing)), names + more, self)
+        return bool(question.exec())
+
+    # --- window -----------------------------------------------------------------------------------
+
+    def dragEnterEvent(self, event) -> None:
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:
+        self.transcribe_page.add_paths([url.toLocalFile() for url in event.mimeData().urls()])
+        self.switchTo(self.transcribe_page)
+
+    def closeEvent(self, event) -> None:
+        for page in self.pages:
+            page.store_settings(self.settings)
+        save_settings(self.settings, self.settings_file)
+        if self.transcribe_worker is not None or self.model.is_loading():
+            # A model download cannot be interrupted, and a batch on the CPU can take minutes to
+            # reach a point where it stops, so waiting would leave a frozen window. Nothing is lost
+            # by ending now: settings are saved, and an interrupted download resumes next time.
+            self.end_process_now()
+        super().closeEvent(event)
+
+    @staticmethod
+    def end_process_now() -> None:
+        logging.shutdown()
+        os._exit(0)
+
+    def _notify_success(self, content: str, title: str = "") -> None:
+        InfoBar.success(title, content, duration=4000, position=InfoBarPosition.TOP_RIGHT, parent=self)
+
+    def _notify_error(self, content: str, title: str = "") -> None:
+        InfoBar.error(title or tr("common.error"), content, duration=-1, position=InfoBarPosition.TOP_RIGHT,
+                      parent=self, orient=Qt.Orientation.Vertical)

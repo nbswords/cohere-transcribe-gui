@@ -1,0 +1,270 @@
+# coding:utf-8
+"""Interface text in Traditional Chinese, Simplified Chinese and English.
+
+Every visible string lives in STRINGS with every language; `tr(key)` returns
+the active one. The language is chosen once at start-up.
+"""
+
+from typing import Dict
+
+from PySide6.QtCore import QLocale
+
+UI_LANGUAGES = ("zh_TW", "zh_CN", "en")
+_active_language = "en"
+
+STRINGS: Dict[str, Dict[str, str]] = {
+    "app.title": {
+        "zh_TW": "Cohere Transcribe 語音轉字幕",
+        "zh_CN": "Cohere Transcribe 语音转字幕",
+        "en": "Cohere Transcribe GUI",
+    },
+    "app.unofficial": {
+        "zh_TW": "獨立的社群專案，並非 Cohere 官方製作或背書。模型：Cohere Labs 的 Cohere Transcribe 2.0（Apache-2.0）。",
+        "zh_CN": "独立的社区项目，并非 Cohere 官方制作或背书。模型：Cohere Labs 的 Cohere Transcribe 2.0（Apache-2.0）。",
+        "en": "An independent community project, not made or endorsed by Cohere. "
+              "Model: Cohere Transcribe 2.0 by Cohere Labs (Apache-2.0).",
+    },
+
+    # navigation
+    "nav.model": {"zh_TW": "模型", "zh_CN": "模型", "en": "Model"},
+    "nav.transcribe": {"zh_TW": "轉錄", "zh_CN": "转录", "en": "Transcribe"},
+    "nav.results": {"zh_TW": "結果與匯出", "zh_CN": "结果与导出", "en": "Results & export"},
+    "nav.settings": {"zh_TW": "設定", "zh_CN": "设置", "en": "Settings"},
+
+    # model page
+    "model.title": {"zh_TW": "模型", "zh_CN": "模型", "en": "Model"},
+    "model.choice": {"zh_TW": "模型", "zh_CN": "模型", "en": "Model"},
+    "model.choice.full": {
+        "zh_TW": "Cohere Transcribe 2.0（2B，最準確）",
+        "zh_CN": "Cohere Transcribe 2.0（2B，最准确）",
+        "en": "Cohere Transcribe 2.0 (2B, most accurate)",
+    },
+    "model.choice.nano": {
+        "zh_TW": "Cohere Transcribe 2.0 nano（0.5B，較快）",
+        "zh_CN": "Cohere Transcribe 2.0 nano（0.5B，较快）",
+        "en": "Cohere Transcribe 2.0 nano (0.5B, faster)",
+    },
+    "model.choice.local": {"zh_TW": "本機資料夾…", "zh_CN": "本机文件夹…", "en": "Local folder…"},
+    "model.local_path": {"zh_TW": "模型資料夾", "zh_CN": "模型文件夹", "en": "Model folder"},
+    "model.local_path.placeholder": {
+        "zh_TW": "含 config.json 的資料夾",
+        "zh_CN": "含 config.json 的文件夹",
+        "en": "Folder containing config.json",
+    },
+    "model.device": {"zh_TW": "運算裝置", "zh_CN": "计算设备", "en": "Device"},
+    "model.device.cuda": {"zh_TW": "GPU（CUDA）", "zh_CN": "GPU（CUDA）", "en": "GPU (CUDA)"},
+    "model.device.cpu": {"zh_TW": "CPU（很慢）", "zh_CN": "CPU（很慢）", "en": "CPU (slow)"},
+    "model.device.no_gpu": {
+        "zh_TW": "找不到可用的 NVIDIA GPU，將使用 CPU。",
+        "zh_CN": "找不到可用的 NVIDIA GPU，将使用 CPU。",
+        "en": "No usable NVIDIA GPU found; the CPU will be used.",
+    },
+    "model.precision": {"zh_TW": "精度", "zh_CN": "精度", "en": "Precision"},
+    "model.precision.hint": {
+        "zh_TW": "建議 bfloat16；CPU 一律使用 float32。",
+        "zh_CN": "建议 bfloat16；CPU 一律使用 float32。",
+        "en": "bfloat16 is recommended; the CPU always uses float32.",
+    },
+    "model.load": {"zh_TW": "載入模型", "zh_CN": "加载模型", "en": "Load model"},
+    "model.unload": {"zh_TW": "卸載模型", "zh_CN": "卸载模型", "en": "Unload model"},
+    "model.download_hint": {
+        "zh_TW": "第一次載入會從 Hugging Face 下載模型（2B 約 4.3 GB，nano 約 1 GB）。",
+        "zh_CN": "第一次加载会从 Hugging Face 下载模型（2B 约 4.3 GB，nano 约 1 GB）。",
+        "en": "The first load downloads the model from Hugging Face (about 4.3 GB for 2B, 1 GB for nano).",
+    },
+    "model.status.none": {"zh_TW": "尚未載入模型", "zh_CN": "尚未加载模型", "en": "No model loaded"},
+    "model.status.loading": {"zh_TW": "正在載入模型…", "zh_CN": "正在加载模型…", "en": "Loading model…"},
+    "model.status.loaded": {
+        "zh_TW": "已載入：{model}（{device}，{precision}）",
+        "zh_CN": "已加载：{model}（{device}，{precision}）",
+        "en": "Loaded: {model} ({device}, {precision})",
+    },
+    "model.loaded": {"zh_TW": "模型已載入", "zh_CN": "模型已加载", "en": "Model loaded"},
+    "model.load_failed": {"zh_TW": "模型載入失敗", "zh_CN": "模型加载失败", "en": "Could not load the model"},
+    "model.not_cohere": {
+        "zh_TW": "這個資料夾不是 Cohere Transcribe 模型。",
+        "zh_CN": "这个文件夹不是 Cohere Transcribe 模型。",
+        "en": "This folder is not a Cohere Transcribe model.",
+    },
+
+    # transcribe page
+    "transcribe.title": {"zh_TW": "轉錄", "zh_CN": "转录", "en": "Transcribe"},
+    "transcribe.files": {
+        "zh_TW": "音訊／影片檔案（可直接拖曳進來）",
+        "zh_CN": "音频／视频文件（可直接拖放进来）",
+        "en": "Audio / video files (you can drag them in)",
+    },
+    "transcribe.add_files": {"zh_TW": "加入檔案", "zh_CN": "添加文件", "en": "Add files"},
+    "transcribe.add_folder": {"zh_TW": "加入資料夾", "zh_CN": "添加文件夹", "en": "Add folder"},
+    "transcribe.remove": {"zh_TW": "移除選取", "zh_CN": "移除所选", "en": "Remove selected"},
+    "transcribe.clear": {"zh_TW": "清空", "zh_CN": "清空", "en": "Clear"},
+    "transcribe.file_filter": {"zh_TW": "音訊與影片", "zh_CN": "音频与视频", "en": "Audio and video"},
+    "transcribe.language": {"zh_TW": "語言", "zh_CN": "语言", "en": "Language"},
+    "transcribe.language.auto": {"zh_TW": "自動偵測", "zh_CN": "自动检测", "en": "Detect automatically"},
+    "transcribe.language.hint": {
+        "zh_TW": "知道語言時請直接選擇，結果較穩定。",
+        "zh_CN": "知道语言时请直接选择，结果较稳定。",
+        "en": "Pick the language when you know it; results are steadier.",
+    },
+    "transcribe.mode": {"zh_TW": "逐字稿風格", "zh_CN": "逐字稿风格", "en": "Transcript style"},
+    "transcribe.mode.verbatim": {
+        "zh_TW": "逐字（保留「嗯、呃」與重複）",
+        "zh_CN": "逐字（保留「嗯、呃」与重复）",
+        "en": "Verbatim (keeps fillers and repeats)",
+    },
+    "transcribe.mode.clean": {"zh_TW": "精簡（去除贅詞）", "zh_CN": "精简（去除赘词）", "en": "Clean (removes fillers)"},
+    "transcribe.vad": {
+        "zh_TW": "略過靜音（語音活動偵測）",
+        "zh_CN": "跳过静音（语音活动检测）",
+        "en": "Skip silence (voice activity detection)",
+    },
+    "transcribe.vad.threshold": {"zh_TW": "偵測靈敏度門檻", "zh_CN": "检测灵敏度阈值", "en": "Detection threshold"},
+    "transcribe.vad.hint": {
+        "zh_TW": "門檻越低越不容易漏掉小聲的語音。",
+        "zh_CN": "阈值越低越不容易漏掉小声的语音。",
+        "en": "A lower threshold misses less quiet speech.",
+    },
+    "transcribe.chinese": {"zh_TW": "中文輸出字形", "zh_CN": "中文输出字形", "en": "Chinese characters"},
+    "transcribe.chinese.as_is": {"zh_TW": "保持模型輸出", "zh_CN": "保持模型输出", "en": "As the model writes them"},
+    "transcribe.chinese.traditional": {"zh_TW": "繁體中文（台灣用語）", "zh_CN": "繁体中文（台湾用语）", "en": "Traditional (Taiwan)"},
+    "transcribe.chinese.simplified": {"zh_TW": "简体中文", "zh_CN": "简体中文", "en": "Simplified"},
+    "transcribe.start": {"zh_TW": "開始轉錄", "zh_CN": "开始转录", "en": "Start"},
+    "transcribe.cancel": {"zh_TW": "取消", "zh_CN": "取消", "en": "Cancel"},
+    "transcribe.no_files": {"zh_TW": "請先加入要轉錄的檔案。", "zh_CN": "请先加入要转录的文件。", "en": "Add files to transcribe first."},
+    "transcribe.file_progress": {
+        "zh_TW": "第 {index}/{total} 個檔案：{name}",
+        "zh_CN": "第 {index}/{total} 个文件：{name}",
+        "en": "File {index} of {total}: {name}",
+    },
+    "transcribe.file_done": {
+        "zh_TW": "完成：{name}（{lines} 行，{seconds:.1f} 秒）",
+        "zh_CN": "完成：{name}（{lines} 行，{seconds:.1f} 秒）",
+        "en": "Done: {name} ({lines} lines, {seconds:.1f} s)",
+    },
+    "transcribe.file_failed": {
+        "zh_TW": "失敗：{name}：{error}",
+        "zh_CN": "失败：{name}：{error}",
+        "en": "Failed: {name}: {error}",
+    },
+    "transcribe.finished": {"zh_TW": "轉錄完成", "zh_CN": "转录完成", "en": "Transcription finished"},
+    "transcribe.finished_detail": {
+        "zh_TW": "{done} 個檔案完成，{failed} 個失敗。",
+        "zh_CN": "{done} 个文件完成，{failed} 个失败。",
+        "en": "{done} files done, {failed} failed.",
+    },
+    "transcribe.cancelled": {"zh_TW": "已取消", "zh_CN": "已取消", "en": "Cancelled"},
+    "transcribe.stage.reading_audio": {"zh_TW": "讀取音訊", "zh_CN": "读取音频", "en": "Reading audio"},
+    "transcribe.stage.finding_speech": {"zh_TW": "偵測語音", "zh_CN": "检测语音", "en": "Finding speech"},
+    "transcribe.stage.transcribing": {"zh_TW": "轉錄中", "zh_CN": "转录中", "en": "Transcribing"},
+    "transcribe.estimating": {"zh_TW": "估算剩餘時間中…", "zh_CN": "正在估算剩余时间…", "en": "estimating time left…"},
+    "transcribe.time_left": {"zh_TW": "約剩 {time}", "zh_CN": "约剩 {time}", "en": "about {time} left"},
+    "time.hours_minutes": {
+        "zh_TW": "{hours} 小時 {minutes} 分",
+        "zh_CN": "{hours} 小时 {minutes} 分",
+        "en": "{hours} h {minutes} min",
+    },
+    "time.minutes_seconds": {
+        "zh_TW": "{minutes} 分 {seconds} 秒",
+        "zh_CN": "{minutes} 分 {seconds} 秒",
+        "en": "{minutes} min {seconds} s",
+    },
+    "time.seconds": {"zh_TW": "{seconds} 秒", "zh_CN": "{seconds} 秒", "en": "{seconds} s"},
+
+    # results page
+    "results.title": {"zh_TW": "結果與匯出", "zh_CN": "结果与导出", "en": "Results & export"},
+    "results.empty": {"zh_TW": "還沒有轉錄結果。", "zh_CN": "还没有转录结果。", "en": "No transcripts yet."},
+    "results.file": {"zh_TW": "檔案", "zh_CN": "文件", "en": "File"},
+    "results.col.start": {"zh_TW": "開始", "zh_CN": "开始", "en": "Start"},
+    "results.col.end": {"zh_TW": "結束", "zh_CN": "结束", "en": "End"},
+    "results.col.text": {"zh_TW": "文字", "zh_CN": "文本", "en": "Text"},
+    "results.edit_hint": {
+        "zh_TW": "雙擊儲存格即可修改文字或時間（時:分:秒.毫秒）。",
+        "zh_CN": "双击单元格即可修改文本或时间（时:分:秒.毫秒）。",
+        "en": "Double-click a cell to edit its text or time (h:mm:ss.mmm).",
+    },
+    "results.bad_time": {
+        "zh_TW": "時間不正確：{value}（格式為 時:分:秒.毫秒，且開始須早於結束）",
+        "zh_CN": "时间不正确：{value}（格式为 时:分:秒.毫秒，且开始须早于结束）",
+        "en": "Not a valid time: {value} (use h:mm:ss.mmm, with the start before the end)",
+    },
+    "results.formats": {"zh_TW": "匯出格式", "zh_CN": "导出格式", "en": "Formats"},
+    "results.output_dir": {"zh_TW": "輸出資料夾", "zh_CN": "输出文件夹", "en": "Output folder"},
+    "results.output_dir.placeholder": {
+        "zh_TW": "留空：與原始檔案相同的資料夾",
+        "zh_CN": "留空：与源文件相同的文件夹",
+        "en": "Empty: the source file's folder",
+    },
+    "results.encoding": {"zh_TW": "文字編碼", "zh_CN": "文本编码", "en": "Encoding"},
+    "results.encoding.utf8": {"zh_TW": "UTF-8", "zh_CN": "UTF-8", "en": "UTF-8"},
+    "results.encoding.utf8_bom": {
+        "zh_TW": "UTF-8（含 BOM，舊版播放器）",
+        "zh_CN": "UTF-8（含 BOM，旧版播放器）",
+        "en": "UTF-8 with BOM (older players)",
+    },
+    "results.export_current": {"zh_TW": "匯出目前檔案", "zh_CN": "导出当前文件", "en": "Export this file"},
+    "results.export_all": {"zh_TW": "匯出全部", "zh_CN": "导出全部", "en": "Export all"},
+    "results.no_format": {"zh_TW": "請至少勾選一種格式。", "zh_CN": "请至少勾选一种格式。", "en": "Pick at least one format."},
+    "results.exported": {"zh_TW": "已匯出 {count} 個檔案", "zh_CN": "已导出 {count} 个文件", "en": "Exported {count} files"},
+    "results.replace_title": {
+        "zh_TW": "要取代 {count} 個已存在的檔案嗎？",
+        "zh_CN": "要替换 {count} 个已存在的文件吗？",
+        "en": "Replace {count} existing files?",
+    },
+    "results.export_failed": {"zh_TW": "匯出失敗", "zh_CN": "导出失败", "en": "Export failed"},
+
+    # settings page
+    "settings.title": {"zh_TW": "設定", "zh_CN": "设置", "en": "Settings"},
+    "settings.ui_language": {"zh_TW": "介面語言", "zh_CN": "界面语言", "en": "Interface language"},
+    "settings.ui_language.auto": {"zh_TW": "跟隨系統", "zh_CN": "跟随系统", "en": "Same as the system"},
+    "settings.ui_language.restart": {
+        "zh_TW": "重新啟動程式後生效。",
+        "zh_CN": "重新启动程序后生效。",
+        "en": "Takes effect after restarting the app.",
+    },
+    "settings.theme": {"zh_TW": "外觀", "zh_CN": "外观", "en": "Theme"},
+    "settings.theme.auto": {"zh_TW": "跟隨系統", "zh_CN": "跟随系统", "en": "Same as the system"},
+    "settings.theme.light": {"zh_TW": "淺色", "zh_CN": "浅色", "en": "Light"},
+    "settings.theme.dark": {"zh_TW": "深色", "zh_CN": "深色", "en": "Dark"},
+    "settings.cache_dir": {"zh_TW": "模型下載資料夾", "zh_CN": "模型下载文件夹", "en": "Model download folder"},
+    "settings.cache_dir.placeholder": {
+        "zh_TW": "留空：Hugging Face 預設快取（~/.cache/huggingface/hub）",
+        "zh_CN": "留空：Hugging Face 默认缓存（~/.cache/huggingface/hub）",
+        "en": "Empty: the default Hugging Face cache (~/.cache/huggingface/hub)",
+    },
+    "settings.settings_file": {
+        "zh_TW": "設定檔位置：{path}",
+        "zh_CN": "设置文件位置：{path}",
+        "en": "Settings are saved in: {path}",
+    },
+
+    # shared
+    "common.error": {"zh_TW": "錯誤", "zh_CN": "错误", "en": "Error"},
+    "common.choose_folder": {"zh_TW": "選擇資料夾", "zh_CN": "选择文件夹", "en": "Choose a folder"},
+    "common.browse": {"zh_TW": "瀏覽…", "zh_CN": "浏览…", "en": "Browse…"},
+    "common.on": {"zh_TW": "開", "zh_CN": "开", "en": "On"},
+    "common.off": {"zh_TW": "關", "zh_CN": "关", "en": "Off"},
+}
+
+
+def set_language(language: str) -> None:
+    global _active_language
+    _active_language = language if language in UI_LANGUAGES else "en"
+
+
+def resolve_language(setting: str) -> str:
+    """The UI language for a setting value: "auto" follows the system locale."""
+    if setting in UI_LANGUAGES:
+        return setting
+    return _language_for_locale(QLocale.system().name())
+
+
+def _language_for_locale(locale_name: str) -> str:
+    """zh_CN and zh_SG write Simplified Chinese; zh_TW, zh_HK and zh_MO write Traditional."""
+    if locale_name in ("zh_CN", "zh_SG"):
+        return "zh_CN"
+    return "zh_TW" if locale_name.startswith("zh") else "en"
+
+
+def tr(key: str, **values) -> str:
+    text = STRINGS[key][_active_language]
+    return text.format(**values) if values else text

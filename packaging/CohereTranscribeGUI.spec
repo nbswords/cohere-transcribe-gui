@@ -1,0 +1,41 @@
+# PyInstaller spec for the Windows release: one folder holding CohereTranscribeGUI.exe and its libraries.
+# Build it with packaging\build_exe.ps1, which prepares the environment first.
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
+
+ROOT = SPECPATH + "\\.."
+
+# transformers imports model code lazily by name, so PyInstaller cannot see it; the Cohere ASR model
+# and the generic Auto* classes are listed explicitly.
+hidden_imports = (
+    collect_submodules("transformers.models.cohere_asr_v2")
+    + collect_submodules("transformers.models.auto")
+    + collect_submodules("transformers.generation")
+)
+# Silero's voice detection models and OpenCC's conversion tables are data files inside their packages.
+# These packages read data files that ship beside their code.
+datas = [data for package in ("silero_vad", "opencc", "kernels") for data in collect_data_files(package)]
+# transformers checks the installed versions of these packages when it is imported, so their metadata
+# must travel with them; the list comes from transformers itself, so it follows its version.
+from transformers.dependency_versions_check import pkgs_to_check_at_runtime
+
+for package in ["transformers", "torch"] + [name for name in pkgs_to_check_at_runtime if name != "python"]:
+    datas += copy_metadata(package)
+
+analysis = Analysis(
+    [ROOT + "\\CohereTranscribeGUI.py"],
+    pathex=[ROOT],
+    hiddenimports=hidden_imports,
+    datas=datas,
+    # Not used by the app, and large.
+    excludes=["tkinter", "matplotlib", "IPython", "pytest", "tensorboard"],
+)
+pyz = PYZ(analysis.pure)
+exe = EXE(
+    pyz,
+    analysis.scripts,
+    exclude_binaries=True,
+    name="CohereTranscribeGUI",
+    console=False,
+    upx=False,
+)
+COLLECT(exe, analysis.binaries, analysis.datas, name="CohereTranscribeGUI", upx=False)

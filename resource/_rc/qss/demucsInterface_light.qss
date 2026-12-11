@@ -1,4 +1,0 @@
-DemucsParamGroupWidget > #mainObject{
-    background-color: white;
-    border-radius: 10px;
-}

@@ -1,0 +1,217 @@
+# coding:utf-8
+"""Pick files and options, then run and follow the transcription."""
+
+import os
+from typing import List
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QAbstractItemView, QFileDialog, QHBoxLayout
+from qfluentwidgets import (BodyLabel, CaptionLabel, ComboBox, DoubleSpinBox, ListWidget, PlainTextEdit, PrimaryPushButton,
+                            ProgressBar, PushButton, SwitchButton)
+
+from cohere_asr.chinese_script import ChineseScript
+from cohere_asr.languages import LANGUAGE_NAMES
+from cohere_asr.progress import Stage
+from cohere_asr.voice_detection import VoiceDetection
+from cohere_asr.request import TRANSCRIPT_MODES, TranscriptionRequest
+
+from .i18n import tr
+from .settings import AppSettings
+from .time_text import format_duration
+from .widgets import Page, option_row, select_by_data
+
+MEDIA_EXTENSIONS = (".wav", ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wma",
+                    ".mp4", ".mkv", ".mov", ".avi", ".webm", ".flv", ".wmv", ".ts")
+
+STAGE_LABELS = {
+    Stage.READING_AUDIO: "transcribe.stage.reading_audio",
+    Stage.FINDING_SPEECH: "transcribe.stage.finding_speech",
+    Stage.TRANSCRIBING: "transcribe.stage.transcribing",
+}
+CHINESE_SCRIPT_LABELS = {
+    ChineseScript.AS_IS: "transcribe.chinese.as_is",
+    ChineseScript.TRADITIONAL: "transcribe.chinese.traditional",
+    ChineseScript.SIMPLIFIED: "transcribe.chinese.simplified",
+}
+
+
+class TranscribePage(Page):
+    start_requested = Signal()
+    cancel_requested = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__("transcribePage", tr("transcribe.title"), parent)
+        self.running = False
+        self._build_file_card()
+        self._build_options_card()
+        self._build_run_area()
+
+    # --- building ---------------------------------------------------------------------------------
+
+    def _build_file_card(self) -> None:
+        rows = self.add_card()
+        rows.addWidget(BodyLabel(tr("transcribe.files")))
+        self.file_list = ListWidget()
+        self.file_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.file_list.setMinimumHeight(150)
+        rows.addWidget(self.file_list)
+
+        buttons = QHBoxLayout()
+        for label, action in (("transcribe.add_files", self._add_files),
+                              ("transcribe.add_folder", self._add_folder),
+                              ("transcribe.remove", self._remove_selected),
+                              ("transcribe.clear", self.file_list.clear)):
+            button = PushButton(tr(label))
+            button.clicked.connect(action)
+            buttons.addWidget(button)
+        buttons.addStretch(1)
+        rows.addLayout(buttons)
+
+    def _build_options_card(self) -> None:
+        rows = self.add_card()
+        self.language = ComboBox()
+        self.language.addItem(tr("transcribe.language.auto"), userData="")
+        for code, native_name in LANGUAGE_NAMES.items():  # native names need no translation
+            self.language.addItem(f"{native_name} ({code})", userData=code)
+        rows.addWidget(option_row(tr("transcribe.language"), self.language, tr("transcribe.language.hint")))
+
+        self.mode = ComboBox()
+        for mode in TRANSCRIPT_MODES:
+            self.mode.addItem(tr(f"transcribe.mode.{mode}"), userData=mode)
+        rows.addWidget(option_row(tr("transcribe.mode"), self.mode))
+
+        self.use_voice_detection = SwitchButton()
+        self.use_voice_detection.setOnText(tr("common.on"))
+        self.use_voice_detection.setOffText(tr("common.off"))
+        rows.addWidget(option_row(tr("transcribe.vad"), self.use_voice_detection))
+        self.voice_threshold = DoubleSpinBox()
+        self.voice_threshold.setRange(0.1, 0.9)
+        self.voice_threshold.setSingleStep(0.05)
+        self.voice_threshold.setDecimals(2)
+        # The Fluent spin box puts its two arrow buttons inside the field; without room the value is cut off.
+        self.voice_threshold.setMinimumWidth(150)
+        rows.addWidget(option_row(tr("transcribe.vad.threshold"), self.voice_threshold, tr("transcribe.vad.hint")))
+        self.use_voice_detection.checkedChanged.connect(self.voice_threshold.setEnabled)
+
+        self.chinese_script = ComboBox()
+        for script, label_key in CHINESE_SCRIPT_LABELS.items():
+            self.chinese_script.addItem(tr(label_key), userData=script.value)
+        rows.addWidget(option_row(tr("transcribe.chinese"), self.chinese_script))
+
+    def _build_run_area(self) -> None:
+        actions = QHBoxLayout()
+        self.start_button = PrimaryPushButton(tr("transcribe.start"))
+        self.start_button.clicked.connect(self._on_start_clicked)
+        self.current_file = BodyLabel()
+        self.stage = CaptionLabel()
+        actions.addWidget(self.start_button)
+        actions.addSpacing(12)
+        actions.addWidget(self.current_file, stretch=1)
+        actions.addWidget(self.stage)
+        self.column.addLayout(actions)
+
+        self.progress = ProgressBar()
+        self.progress.setRange(0, 1000)
+        self.column.addWidget(self.progress)
+        self.log = PlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setMinimumHeight(140)
+        self.column.addWidget(self.log)
+
+    # --- files ------------------------------------------------------------------------------------
+
+    def paths(self) -> List[str]:
+        return [self.file_list.item(row).text() for row in range(self.file_list.count())]
+
+    def add_paths(self, paths: List[str]) -> None:
+        """Add media files; a folder adds the media files directly inside it."""
+        existing = set(self.paths())
+        for path in _with_folders_opened(paths):
+            path = os.path.normpath(path)
+            if path not in existing and path.lower().endswith(MEDIA_EXTENSIONS):
+                self.file_list.addItem(path)
+                existing.add(path)
+
+    def _add_files(self) -> None:
+        pattern = " ".join(f"*{extension}" for extension in MEDIA_EXTENSIONS)
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("transcribe.add_files"), "",
+                                                f"{tr('transcribe.file_filter')} ({pattern})")
+        self.add_paths(paths)
+
+    def _add_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, tr("common.choose_folder"))
+        if folder:
+            self.add_paths([folder])
+
+    def _remove_selected(self) -> None:
+        for item in self.file_list.selectedItems():
+            self.file_list.takeItem(self.file_list.row(item))
+
+    # --- running ----------------------------------------------------------------------------------
+
+    def request(self) -> TranscriptionRequest:
+        voice_detection = (VoiceDetection(threshold=round(self.voice_threshold.value(), 2))
+                           if self.use_voice_detection.isChecked() else None)
+        return TranscriptionRequest(
+            language=self.language.currentData() or None,
+            transcript_mode=self.mode.currentData(),
+            voice_detection=voice_detection,
+            chinese_script=ChineseScript(self.chinese_script.currentData()),
+        )
+
+    def start_running(self) -> None:
+        self.running = True
+        self.start_button.setText(tr("transcribe.cancel"))
+        self.progress.setValue(0)
+        self.log.clear()
+
+    def stop_running(self) -> None:
+        self.running = False
+        self.start_button.setText(tr("transcribe.start"))
+        self.stage.setText("")
+
+    def show_progress(self, fraction: float, stage: str, seconds_left: float) -> None:
+        self.progress.setValue(round(fraction * 1000))
+        time_left = tr("transcribe.estimating") if seconds_left < 0 else tr("transcribe.time_left",
+                                                                            time=format_duration(seconds_left))
+        self.stage.setText(f"{tr(STAGE_LABELS[Stage(stage)])} · {time_left}")
+
+    def show_finished(self) -> None:
+        self.progress.setValue(self.progress.maximum())
+        self.stage.setText("")
+
+    def show_current_file(self, text: str) -> None:
+        self.current_file.setText(text)
+
+    def add_log_line(self, text: str) -> None:
+        self.log.appendPlainText(text)
+
+    def _on_start_clicked(self) -> None:
+        (self.cancel_requested if self.running else self.start_requested).emit()
+
+    # --- settings ---------------------------------------------------------------------------------
+
+    def apply_settings(self, settings: AppSettings) -> None:
+        select_by_data(self.language, settings.language)
+        select_by_data(self.mode, settings.transcript_mode)
+        self.use_voice_detection.setChecked(settings.use_voice_detection)
+        self.voice_threshold.setValue(settings.voice_threshold)
+        self.voice_threshold.setEnabled(settings.use_voice_detection)
+        select_by_data(self.chinese_script, settings.chinese_script)
+
+    def store_settings(self, settings: AppSettings) -> None:
+        settings.language = self.language.currentData()
+        settings.transcript_mode = self.mode.currentData()
+        settings.use_voice_detection = self.use_voice_detection.isChecked()
+        settings.voice_threshold = round(self.voice_threshold.value(), 2)
+        settings.chinese_script = self.chinese_script.currentData()
+
+
+def _with_folders_opened(paths: List[str]) -> List[str]:
+    opened = []
+    for path in paths:
+        if os.path.isdir(path):
+            opened.extend(sorted(os.path.join(path, name) for name in os.listdir(path)))
+        else:
+            opened.append(path)
+    return opened
