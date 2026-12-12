@@ -33,7 +33,9 @@ How the numbers in the main README were measured, so anyone can check or repeat 
 Two terms first:
 
 - **faster-whisper** is the Python library most Whisper apps use to run Whisper. All Whisper rows below were run
-  with this library directly (version 1.1.1, float16), by `run.py`.
+  with this library directly (version 1.1.1, float16), by `run.py`, using OpenAI's Whisper models as converted
+  for it: [Systran/faster-whisper-large-v3](https://huggingface.co/Systran/faster-whisper-large-v3) and
+  [mobiuslabsgmbh/faster-whisper-large-v3-turbo](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo).
 - **faster-whisper-GUI** is the desktop app by CheshireCC, built on that library, that this app grew out of. The
   app itself was not run. The "tuned faster-whisper-GUI settings" rows give the library the settings of a tuned
   faster-whisper-GUI setup (not its out-of-the-box defaults), to show what a carefully set up Whisper app gets.
@@ -50,7 +52,7 @@ Two terms first:
 | Whisper large-v3, library defaults | faster-whisper with its own defaults: beam search 5, no silence skipping. **This is the Whisper row in the main README.** |
 | Whisper large-v3 + silence skipping | The same with faster-whisper's silence skipping and word timestamps (needed for subtitles) turned on. |
 | Whisper large-v3, tuned faster-whisper-GUI settings | faster-whisper with these settings: beam 1, word timestamps, silence skipping (threshold 0.2, 2 s minimum silence, 0.4 s padding), no text carried between 30-second windows, and stricter filters against made-up text (compression ratio 1.4, hallucination silence 0.5 s, no-speech 0.9). |
-| Whisper turbo, … | The same three for Whisper large-v3-turbo, a smaller and faster Whisper. |
+| Whisper large-v3-turbo, … | The same three for Whisper large-v3-turbo, a smaller, faster version of large-v3. |
 
 ## Results
 
@@ -68,9 +70,9 @@ Error rate, lower is better. "Short" is the 60 clips one by one; "long" is the o
 | Whisper large-v3, library defaults | 7.43% | 19.55% | 4.45% | 20.04% | 7.87% | 44.90% | 4.89% | 36.10% | 4.31% | 33.83% |
 | Whisper large-v3 + silence skipping | 7.92% | 68.58% | 4.11% | 15.86% | 7.92% | 11.81% | 4.99% | 19.62% | 3.80% | 22.29% |
 | Whisper large-v3, tuned faster-whisper-GUI settings | 7.59% | 68.42% | 4.31% | 4.64% | 7.97% | 11.66% | 6.10% | 23.76% | 3.87% | 14.21% |
-| Whisper turbo, library defaults | 7.03% | 12.20% | 4.31% | 4.31% | 9.04% | 10.64% | 5.26% | 13.58% | 4.71% | 17.68% |
-| Whisper turbo + silence skipping | 7.35% | 68.66% | 4.38% | 4.45% | 8.99% | 11.18% | 5.46% | 19.45% | 4.38% | 16.11% |
-| Whisper turbo, tuned faster-whisper-GUI settings | 6.95% | 68.50% | 4.31% | 4.38% | 9.33% | 9.04% | 5.46% | 21.33% | 4.17% | 16.84% |
+| Whisper large-v3-turbo, library defaults | 7.03% | 12.20% | 4.31% | 4.31% | 9.04% | 10.64% | 5.26% | 13.58% | 4.71% | 17.68% |
+| Whisper large-v3-turbo + silence skipping | 7.35% | 68.66% | 4.38% | 4.45% | 8.99% | 11.18% | 5.46% | 19.45% | 4.38% | 16.11% |
+| Whisper large-v3-turbo, tuned faster-whisper-GUI settings | 6.95% | 68.50% | 4.31% | 4.38% | 9.33% | 9.04% | 5.46% | 21.33% | 4.17% | 16.84% |
 
 Speed and resources. Speed is how many times faster than real time the long files were transcribed; "load" is the
 time to load the model.
@@ -85,9 +87,9 @@ time to load the model.
 | Whisper large-v3, library defaults | 7× | 7.0 | 5518 | 229.5 |
 | Whisper large-v3 + silence skipping | 16× | 8.8 | 5557 | 225.0 |
 | Whisper large-v3, tuned faster-whisper-GUI settings | 6× | 10.2 | 5635 | 277.3 |
-| Whisper turbo, library defaults | 48× | 🥇 **4.1** | 2734 | 86.0 |
-| Whisper turbo + silence skipping | 51× | 5.9 | 🥇 **2494** | 97.7 |
-| Whisper turbo, tuned faster-whisper-GUI settings | 25× | 9.6 | 2744 | 98.0 |
+| Whisper large-v3-turbo, library defaults | 48× | 🥇 **4.1** | 2734 | 86.0 |
+| Whisper large-v3-turbo + silence skipping | 51× | 5.9 | 🥇 **2494** | 97.7 |
+| Whisper large-v3-turbo, tuned faster-whisper-GUI settings | 25× | 9.6 | 2744 | 98.0 |
 
 ## What the numbers say
 
@@ -143,4 +145,4 @@ The setup ids `run.py` takes, in the order of the tables above:
 | Whisper large-v3, library defaults | `whisper-large-v3-defaults` |
 | Whisper large-v3 + silence skipping | `whisper-large-v3-vad` |
 | Whisper large-v3, tuned faster-whisper-GUI settings | `whisper-large-v3-oldgui` |
-| Whisper turbo, the same three | `whisper-turbo-defaults`, `whisper-turbo-vad`, `whisper-turbo-oldgui` |
+| Whisper large-v3-turbo, the same three | `whisper-turbo-defaults`, `whisper-turbo-vad`, `whisper-turbo-oldgui` |
