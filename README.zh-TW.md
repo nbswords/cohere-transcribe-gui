@@ -67,14 +67,14 @@
 
 ## 準確度：與 Whisper 比較
 
-用公開的 FLEURS 朗讀錄音（每種語言一個 10–14 分鐘的長檔）在 RTX 4070 Ti 上測試。錯誤率越低越好。
+用公開的 FLEURS 朗讀錄音（每種語言一個 10–14 分鐘的長檔）在 RTX 4070 Ti 上測試。錯誤率越低越好；🥇 表示該欄最佳。
 
 | 模型 | 錯誤率（英 / 西 / 中 / 日 / 韓） | 速度（即時的幾倍） |
 | --- | --- | --- |
 | Whisper large-v3 | 19.5% / 20.0% / 44.9% / 36.1% / 33.8% | 7 倍 |
 | Whisper large-v3-turbo | 12.2% / 4.3% / 10.6% / 13.6% / 17.7% | 48 倍 |
-| **Cohere Transcribe 2.0（本程式預設）** | **6.4% / 3.5% / 7.5% / 4.4% / 3.4%** | **87 倍** |
-| Cohere Transcribe 2.0 nano | 7.1% / 4.1% / 9.4% / 6.4% / 3.7% | 152 倍 |
+| **Cohere Transcribe 2.0（本程式預設）** | 🥇 **6.4% / 3.5% / 7.5% / 4.4% / 3.4%** | 87 倍 |
+| Cohere Transcribe 2.0 nano | 7.1% / 4.1% / 9.4% / 6.4% / 3.7% | 🥇 152 倍 |
 
 Whisper 是用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 1.1.1（多數 Whisper 程式使用的函式庫）的預設設定執行。
 開啟略過靜音、或用調校過的 faster-whisper-GUI 設定時，Whisper 在部分語言較好，但英文會差很多（68%）；所有長檔仍是 Cohere 最準。

@@ -54,13 +54,15 @@ Two terms first:
 
 ## Results
 
+🥇 marks the best result in each column (all of them when tied).
+
 Error rate, lower is better. "Short" is the 60 clips one by one; "long" is the one joined file.
 
 | | en short | en long | es short | es long | zh short | zh long | ja short | ja long | ko short | ko long |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Cohere 2.0 (this app)** | 5.49% | **6.38%** | 2.72% | 3.45% | **7.58%** | 7.48% | **3.34%** | **4.42%** | **3.22%** | 3.36% |
-| Cohere 2.0, one file at a time | **5.41%** | **6.38%** | 2.72% | 3.45% | **7.58%** | 7.48% | **3.34%** | **4.42%** | **3.22%** | 3.36% |
-| Cohere 2.0 + silence skipping | 5.49% | 6.70% | **2.65%** | **2.79%** | 8.02% | **7.29%** | 3.51% | 5.76% | 3.36% | **3.11%** |
+| **Cohere 2.0 (this app)** | 5.49% | 🥇 **6.38%** | 2.72% | 3.45% | 🥇 **7.58%** | 7.48% | 🥇 **3.34%** | 🥇 **4.42%** | 🥇 **3.22%** | 3.36% |
+| Cohere 2.0, one file at a time | 🥇 **5.41%** | 🥇 **6.38%** | 2.72% | 3.45% | 🥇 **7.58%** | 7.48% | 🥇 **3.34%** | 🥇 **4.42%** | 🥇 **3.22%** | 3.36% |
+| Cohere 2.0 + silence skipping | 5.49% | 6.70% | 🥇 **2.65%** | 🥇 **2.79%** | 8.02% | 🥇 **7.29%** | 3.51% | 5.76% | 3.36% | 🥇 **3.11%** |
 | Cohere nano | 6.62% | 7.11% | 3.92% | 4.11% | 9.48% | 9.38% | 5.80% | 6.44% | 3.95% | 3.73% |
 | Cohere nano + silence skipping | 6.62% | 7.84% | 3.98% | 3.72% | 9.67% | 9.09% | 4.75% | 9.20% | 4.02% | 3.62% |
 | Whisper large-v3, library defaults | 7.43% | 19.55% | 4.45% | 20.04% | 7.87% | 44.90% | 4.89% | 36.10% | 4.31% | 33.83% |
@@ -75,16 +77,16 @@ time to load the model.
 
 | | Speed on long files | Load (s) | GPU memory (MiB) | 300 short clips (s) |
 | --- | --- | --- | --- | --- |
-| **Cohere 2.0 (this app)** | **87×** | 14.1 | 6103 | **56.3** |
+| **Cohere 2.0 (this app)** | 87× | 14.1 | 6103 | 🥇 **56.3** |
 | Cohere 2.0, one file at a time | 84× | 12.9 | 6195 | 368.4 |
 | Cohere 2.0 + silence skipping | 69× | 16.3 | 6443 | 404.9 |
-| Cohere nano | **152×** | 7.9 | 2859 | 211.5 |
+| Cohere nano | 🥇 **152×** | 7.9 | 2859 | 211.5 |
 | Cohere nano + silence skipping | 109× | 8.4 | 2623 | 229.1 |
 | Whisper large-v3, library defaults | 7× | 7.0 | 5518 | 229.5 |
 | Whisper large-v3 + silence skipping | 16× | 8.8 | 5557 | 225.0 |
 | Whisper large-v3, tuned faster-whisper-GUI settings | 6× | 10.2 | 5635 | 277.3 |
-| Whisper turbo, library defaults | 48× | 4.1 | 2734 | 86.0 |
-| Whisper turbo + silence skipping | 51× | 5.9 | 2494 | 97.7 |
+| Whisper turbo, library defaults | 48× | 🥇 **4.1** | 2734 | 86.0 |
+| Whisper turbo + silence skipping | 51× | 5.9 | 🥇 **2494** | 97.7 |
 | Whisper turbo, tuned faster-whisper-GUI settings | 25× | 9.6 | 2744 | 98.0 |
 
 ## What the numbers say

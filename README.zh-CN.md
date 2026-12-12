@@ -67,14 +67,14 @@
 
 ## 准确度：与 Whisper 比较
 
-用公开的 FLEURS 朗读录音（每种语言一个 10–14 分钟的长文件）在 RTX 4070 Ti 上测试。错误率越低越好。
+用公开的 FLEURS 朗读录音（每种语言一个 10–14 分钟的长文件）在 RTX 4070 Ti 上测试。错误率越低越好；🥇 表示该栏最佳。
 
 | 模型 | 错误率（英 / 西 / 中 / 日 / 韩） | 速度（实时的几倍） |
 | --- | --- | --- |
 | Whisper large-v3 | 19.5% / 20.0% / 44.9% / 36.1% / 33.8% | 7 倍 |
 | Whisper large-v3-turbo | 12.2% / 4.3% / 10.6% / 13.6% / 17.7% | 48 倍 |
-| **Cohere Transcribe 2.0（本程序默认）** | **6.4% / 3.5% / 7.5% / 4.4% / 3.4%** | **87 倍** |
-| Cohere Transcribe 2.0 nano | 7.1% / 4.1% / 9.4% / 6.4% / 3.7% | 152 倍 |
+| **Cohere Transcribe 2.0（本程序默认）** | 🥇 **6.4% / 3.5% / 7.5% / 4.4% / 3.4%** | 87 倍 |
+| Cohere Transcribe 2.0 nano | 7.1% / 4.1% / 9.4% / 6.4% / 3.7% | 🥇 152 倍 |
 
 Whisper 是用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 1.1.1（多数 Whisper 程序使用的库）的默认设置运行。
 开启跳过静音、或用调校过的 faster-whisper-GUI 设置时，Whisper 在部分语言更好，但英语会差很多（68%）；所有长文件仍是 Cohere 最准。

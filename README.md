@@ -67,14 +67,14 @@ Tips:
 
 ## Accuracy compared with Whisper
 
-Tested on public FLEURS read-speech recordings (one 10–14 minute file per language) on an RTX 4070 Ti. Lower error rates are better.
+Tested on public FLEURS read-speech recordings (one 10–14 minute file per language) on an RTX 4070 Ti. Lower error rates are better; 🥇 marks the best in each column.
 
 | Model | Error rate (en / es / zh / ja / ko) | Speed (× real time) |
 | --- | --- | --- |
 | Whisper large-v3 | 19.5% / 20.0% / 44.9% / 36.1% / 33.8% | 7× |
 | Whisper large-v3-turbo | 12.2% / 4.3% / 10.6% / 13.6% / 17.7% | 48× |
-| **Cohere Transcribe 2.0 (this app's default)** | **6.4% / 3.5% / 7.5% / 4.4% / 3.4%** | **87×** |
-| Cohere Transcribe 2.0 nano | 7.1% / 4.1% / 9.4% / 6.4% / 3.7% | 152× |
+| **Cohere Transcribe 2.0 (this app's default)** | 🥇 **6.4% / 3.5% / 7.5% / 4.4% / 3.4%** | 87× |
+| Cohere Transcribe 2.0 nano | 7.1% / 4.1% / 9.4% / 6.4% / 3.7% | 🥇 152× |
 
 Whisper was run with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 1.1.1, the library most Whisper apps use, at its default settings.
 With silence skipping or tuned faster-whisper-GUI settings Whisper did better on some languages but much worse on English (68%); Cohere stayed ahead on every long file.
