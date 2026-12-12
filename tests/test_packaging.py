@@ -9,7 +9,9 @@ import unittest
 import zipfile
 from unittest import mock
 
-from PySide6.QtGui import QGuiApplication
+from pathlib import Path
+
+from PySide6.QtWidgets import QApplication
 
 from cohere_gui.app_icon import WINDOWS_ICON_SIZES, app_icon, write_windows_icon
 
@@ -22,7 +24,7 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 class AppIconTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QGuiApplication.instance() or QGuiApplication([])
+        cls.app = QApplication.instance() or QApplication([])
 
     def test_window_icon_loads(self):
         self.assertFalse(app_icon().isNull())
@@ -31,7 +33,7 @@ class AppIconTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "app.ico")
             write_windows_icon(path)
-            data = open(path, "rb").read()
+            data = Path(path).read_bytes()
         reserved, kind, count = struct.unpack_from("<HHH", data)
         self.assertEqual((reserved, kind, count), (0, 1, len(WINDOWS_ICON_SIZES)))
         for index, size in enumerate(WINDOWS_ICON_SIZES):
@@ -49,7 +51,7 @@ class ReleaseZipTest(unittest.TestCase):
                         os.path.join("_internal", "lib", "other.dll"): os.urandom(600)}
             for path, data in contents.items():
                 os.makedirs(os.path.dirname(os.path.join(app_folder, path)), exist_ok=True)
-                open(os.path.join(app_folder, path), "wb").write(data)
+                Path(app_folder, path).write_bytes(data)
 
             with mock.patch.object(pack_release, "MAX_PART_BYTES", 1000), \
                     mock.patch.object(pack_release, "LARGE_FILE_BYTES", 500):
@@ -65,13 +67,13 @@ class ReleaseZipTest(unittest.TestCase):
             with zipfile.ZipFile(parts[0]) as archive:
                 self.assertIn("App/App.exe", archive.namelist())
             for path, data in contents.items():
-                self.assertEqual(open(os.path.join(unpacked, "App", path), "rb").read(), data)
+                self.assertEqual(Path(unpacked, "App", path).read_bytes(), data)
 
     def test_a_small_app_is_one_zip(self):
         with tempfile.TemporaryDirectory() as folder:
             app_folder = os.path.join(folder, "App")
             os.makedirs(app_folder)
-            open(os.path.join(app_folder, "App.exe"), "wb").write(b"exe")
+            Path(app_folder, "App.exe").write_bytes(b"exe")
             parts = pack_release.pack(app_folder, os.path.join(folder, "release"))
             self.assertEqual([os.path.basename(part) for part in parts], ["release.zip"])
 

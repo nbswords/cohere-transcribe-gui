@@ -14,6 +14,17 @@ WINDOWS_ICON = os.path.join(workpath, "app_icon.ico")
 os.makedirs(workpath, exist_ok=True)
 write_windows_icon(WINDOWS_ICON)
 
+# Qt gives each window the icon of an .exe resource named IDI_ICON1, and the taskbar draws that one;
+# without it Windows shows its generic icon. PyInstaller stores the icon only under the number 1, so the
+# same images are also listed under that name (an icon-group resource points at the icon images by id).
+from PyInstaller.utils.win32.icon import IconFile
+
+QT_ICON_GROUP = os.path.join(workpath, "qt_icon_group.bin")
+icon_file = IconFile(WINDOWS_ICON)
+with open(QT_ICON_GROUP, "wb") as group:
+    group.write(icon_file.grp_icon_dir() + icon_file.grp_icondir_entries(1))
+RT_GROUP_ICON = 14
+
 # transformers imports model code lazily by name, so PyInstaller cannot see it; the Cohere ASR model
 # and the generic Auto* classes are listed explicitly.
 hidden_imports = (
@@ -48,6 +59,7 @@ exe = EXE(
     name="CohereTranscribeGUI",
     console=False,
     icon=WINDOWS_ICON,
+    resources=[f"{QT_ICON_GROUP},{RT_GROUP_ICON},IDI_ICON1,0"],
     upx=False,
 )
 COLLECT(exe, analysis.binaries, analysis.datas, name="CohereTranscribeGUI", upx=False)

@@ -12,11 +12,13 @@ from cohere_gui.app_icon import app_icon
 from cohere_gui.i18n import resolve_language, set_language
 from cohere_gui.main_window import MainWindow
 from cohere_gui.settings import load_settings, settings_path
+from cohere_gui.taskbar_icon import use_own_taskbar_entry
 from cohere_gui.widget_translations import install_widget_translators
 
 
 def main() -> int:
     _give_a_windowed_build_output_streams()
+    use_own_taskbar_entry()
     app = QApplication(sys.argv)
     app.setApplicationName("CohereTranscribeGUI")
     app.setWindowIcon(app_icon())
