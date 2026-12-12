@@ -76,7 +76,10 @@
 | **Cohere Transcribe 2.0（本程式預設）** | **6.4% / 3.5% / 7.5% / 4.4% / 3.4%** | **87 倍** |
 | Cohere Transcribe 2.0 nano | 7.1% / 4.1% / 9.4% / 6.4% / 3.7% | 152 倍 |
 
-朗讀錄音很乾淨；有雜音、音樂或日常對話時，結果可能不同。測試方法和更多數據見 [benchmarks/](benchmarks/README.md)（英文）。
+Whisper 是用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 1.1.1（多數 Whisper 程式使用的函式庫）的預設設定執行。
+開啟略過靜音、或用調校過的 faster-whisper-GUI 設定時，Whisper 在部分語言較好，但英文會差很多（68%）；所有長檔仍是 Cohere 最準。
+
+朗讀錄音很乾淨；有雜音、音樂或日常對話時，結果可能不同。測試方法、所有設定和完整數據見 [benchmarks/](benchmarks/README.md)（英文）。
 
 ## 從原始碼執行
 

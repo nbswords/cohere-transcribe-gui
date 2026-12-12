@@ -3,8 +3,8 @@
 Usage: python run.py <setup> <bench_set> <results_dir>
 Setups (see SETUPS and benchmarks/README.md): Cohere 2.0 and nano with this app's defaults, the
 same with silence skipping on, Cohere 2.0 with short clips sent as one list, and each Whisper model
-three ways: faster-whisper's true defaults, the same plus its VAD and word timestamps, and the old
-faster-whisper-GUI settings.
+three ways: faster-whisper's true defaults, the same plus its VAD and word timestamps, and the settings
+of a tuned faster-whisper-GUI setup (not that app's defaults).
 """
 import json, os, sys, time
 
@@ -34,6 +34,7 @@ def vad_options():
 
 
 def old_gui_options():
+    # A tuned faster-whisper-GUI setup, not that app's defaults (which keep compression ratio 2.4, for one).
     from faster_whisper.vad import VadOptions
     return dict(vad_filter=True, word_timestamps=True, beam_size=1, best_of=5, condition_on_previous_text=False, compression_ratio_threshold=1.4,
                 log_prob_threshold=-10, no_speech_threshold=0.9, hallucination_silence_threshold=0.5,
