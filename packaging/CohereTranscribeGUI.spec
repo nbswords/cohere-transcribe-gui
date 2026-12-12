@@ -5,7 +5,7 @@ import sys
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
-ROOT = SPECPATH + "\\.."
+ROOT = os.path.dirname(SPECPATH)
 sys.path.insert(0, ROOT)
 from cohere_gui.app_icon import write_windows_icon
 
@@ -33,7 +33,7 @@ for package in ["transformers", "torch"] + [name for name in pkgs_to_check_at_ru
     datas += copy_metadata(package)
 
 analysis = Analysis(
-    [ROOT + "\\CohereTranscribeGUI.py"],
+    [os.path.join(ROOT, "CohereTranscribeGUI.py")],
     pathex=[ROOT],
     hiddenimports=hidden_imports,
     datas=datas,

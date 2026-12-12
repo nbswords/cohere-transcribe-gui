@@ -4,7 +4,7 @@
 
 [English](README.md) | **繁體中文** | [简体中文](README.zh-CN.md)
 
-一個把音訊和影片轉成字幕的 Windows 桌面程式，使用開放的
+一個把音訊和影片轉成字幕的桌面程式，支援 Windows（Linux 可從原始碼執行），使用開放的
 [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) 語音辨識模型。
 全部在你自己的電腦上執行，不會上傳任何檔案。
 
@@ -110,10 +110,24 @@ cd cohere-transcribe-gui
 .\run_gui.ps1
 ```
 
-`setup_env.ps1` 會建立 `.venv` 資料夾，內含 Python 3.12、PyTorch 和其他相依套件。
+**Linux** 改用 shell 腳本（安裝 uv：`curl -LsSf https://astral.sh/uv/install.sh | sh`）：
+
+```bash
+git clone https://github.com/nbswords/cohere-transcribe-gui.git
+cd cohere-transcribe-gui
+./setup_env.sh                    # NVIDIA 驅動程式 570 版以上
+# ./setup_env.sh --torch cu126    # NVIDIA 驅動程式較舊
+# ./setup_env.sh --torch cpu      # 沒有 NVIDIA 顯示卡
+./run_gui.sh
+```
+
+如果在 X11 桌面打不開視窗，錯誤訊息提到 "xcb"，請安裝 Qt 需要的系統套件：`sudo apt install libxcb-cursor0`
+（Debian、Ubuntu）。設定和 `app.log` 存在 `~/.config/CohereTranscribeGUI`。Linux 沒有提供下載版；建置腳本只支援 Windows。
+
+兩個安裝腳本都會建立 `.venv` 資料夾，內含 Python 3.12、PyTorch 和其他相依套件。
 Cohere Transcribe 2.0 需要開發中版本的 `transformers`，已固定在測試過的版本。
 
-執行測試：`.venv\Scripts\python -m unittest discover tests`，都不需要模型或 GPU。
+執行測試：`.venv\Scripts\python -m unittest discover tests`（Linux：`.venv/bin/python`），都不需要模型或 GPU。
 
 自己建置發行版：執行 `.\packaging\build_exe.ps1 -Version 1.0.0`，程式資料夾和發行用的 .zip 檔會輸出到 `dist\`。
 

@@ -18,7 +18,8 @@ function Invoke-Uv {
     if ($LASTEXITCODE -ne 0) { throw "uv $($args -join ' ') failed with exit code $LASTEXITCODE" }
 }
 
-Invoke-Uv venv --python 3.12 $VenvDir
+# --clear: running setup again rebuilds the environment instead of stopping at the old one.
+Invoke-Uv venv --clear --python 3.12 $VenvDir
 # torchaudio must match the torch build, so both come from the PyTorch index first.
 Invoke-Uv pip install --python $VenvDir "torch==2.7.1" "torchaudio==2.7.1" --index-url "https://download.pytorch.org/whl/$Torch"
 Invoke-Uv pip install --python $VenvDir -r (Join-Path $PSScriptRoot "requirements.txt")

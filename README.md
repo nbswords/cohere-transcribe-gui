@@ -4,7 +4,7 @@
 
 **English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md)
 
-A Windows desktop app that turns audio and video into subtitles with the open
+A desktop app for Windows (and Linux, run from source) that turns audio and video into subtitles with the open
 [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) speech recognition model.
 Everything runs on your own computer; nothing is uploaded.
 
@@ -122,10 +122,26 @@ cd cohere-transcribe-gui
 .\run_gui.ps1
 ```
 
-`setup_env.ps1` creates a `.venv` folder with Python 3.12, PyTorch and the other dependencies.
+On **Linux**, use the shell scripts instead (install uv with
+`curl -LsSf https://astral.sh/uv/install.sh | sh`):
+
+```bash
+git clone https://github.com/nbswords/cohere-transcribe-gui.git
+cd cohere-transcribe-gui
+./setup_env.sh                    # NVIDIA driver 570 or later
+# ./setup_env.sh --torch cu126    # older NVIDIA driver
+# ./setup_env.sh --torch cpu      # no NVIDIA graphics card
+./run_gui.sh
+```
+
+If the window does not open on an X11 desktop and the error names the "xcb" plugin, install Qt's system
+library: `sudo apt install libxcb-cursor0` (Debian, Ubuntu). Settings and `app.log` are kept in
+`~/.config/CohereTranscribeGUI`. There is no Linux release download; the build script is for Windows only.
+
+Both setup scripts create a `.venv` folder with Python 3.12, PyTorch and the other dependencies.
 Cohere Transcribe 2.0 needs a development version of `transformers`, which is pinned to a tested commit.
 
-Run the tests with `.venv\Scripts\python -m unittest discover tests`. None of them needs the model or a GPU.
+Run the tests with `.venv\Scripts\python -m unittest discover tests` (Linux: `.venv/bin/python`). None of them needs the model or a GPU.
 
 To build the release yourself, run `.\packaging\build_exe.ps1 -Version 1.0.0`. It writes the app folder and
 the release .zip files into `dist\`.
