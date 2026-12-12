@@ -33,6 +33,7 @@ This is an independent community project, not made by Cohere.
 - Transcribes many audio or video files at once (mp3, wav, m4a, flac, mp4, mkv, mov, …)
 - 14 languages, or detects the language for you: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese
 - Exports SRT, VTT, TXT, LRC, ASS and SMI
+- Karaoke: ASS that colours each word as it is sung (PotPlayer, mpv, VLC) and LRC with a time on every word (foobar2000 and other music players)
 - Lets you fix subtitle text and times before exporting
 - Can convert Chinese to Traditional (Taiwan wording) or Simplified
 - Interface in English, 繁體中文 and 简体中文
@@ -54,6 +55,7 @@ Tips:
 - Use the **nano** model on smaller graphics cards or when speed matters most.
 - If an older player shows Chinese or Japanese as garbled text, export with "UTF-8 with BOM (older players)".
 - For recordings with a lot of quiet or whispered speech, keep **Skip silence** off (it is off by default).
+- **Songs and karaoke**: set **Content** to **Songs** so held notes do not split lines, then turn on **Word timing (karaoke)** before exporting ASS or LRC. Sung lyrics have more mistakes than speech, so check the text first.
 
 ## Troubleshooting
 

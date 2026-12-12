@@ -1,11 +1,12 @@
 # coding:utf-8
-"""What the user asks of a transcription: language, transcript style, silence skipping and Chinese script."""
+"""What the user asks of a transcription: language, transcript style, silence skipping, Chinese script and line style."""
 
 from dataclasses import dataclass
 from typing import Optional
 
 from .chinese_script import ChineseScript
 from .voice_detection import VoiceDetection
+from .word_grouping import LineStyle
 
 TRANSCRIPT_MODES = ("verbatim", "clean")
 
@@ -20,3 +21,4 @@ class TranscriptionRequest:
     # long-audio recipe also cuts at quiet points without a detector.
     voice_detection: Optional[VoiceDetection] = None
     chinese_script: ChineseScript = ChineseScript.AS_IS
+    line_style: LineStyle = LineStyle.SPEECH

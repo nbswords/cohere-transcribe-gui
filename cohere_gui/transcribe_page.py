@@ -14,6 +14,7 @@ from cohere_asr.languages import LANGUAGE_NAMES
 from cohere_asr.progress import Stage
 from cohere_asr.voice_detection import VoiceDetection
 from cohere_asr.request import TRANSCRIPT_MODES, TranscriptionRequest
+from cohere_asr.word_grouping import LineStyle
 
 from .i18n import tr
 from .settings import AppSettings
@@ -32,6 +33,10 @@ CHINESE_SCRIPT_LABELS = {
     ChineseScript.AS_IS: "transcribe.chinese.as_is",
     ChineseScript.TRADITIONAL: "transcribe.chinese.traditional",
     ChineseScript.SIMPLIFIED: "transcribe.chinese.simplified",
+}
+LINE_STYLE_LABELS = {
+    LineStyle.SPEECH: "transcribe.line_style.speech",
+    LineStyle.SONG: "transcribe.line_style.song",
 }
 
 
@@ -79,6 +84,11 @@ class TranscribePage(Page):
         for mode in TRANSCRIPT_MODES:
             self.mode.addItem(tr(f"transcribe.mode.{mode}"), userData=mode)
         rows.addWidget(option_row(tr("transcribe.mode"), self.mode))
+
+        self.line_style = ComboBox()
+        for style, label_key in LINE_STYLE_LABELS.items():
+            self.line_style.addItem(tr(label_key), userData=style.value)
+        rows.addWidget(option_row(tr("transcribe.line_style"), self.line_style, tr("transcribe.line_style.hint")))
 
         self.use_voice_detection = SwitchButton()
         self.use_voice_detection.setOnText(tr("common.on"))
@@ -157,6 +167,7 @@ class TranscribePage(Page):
             transcript_mode=self.mode.currentData(),
             voice_detection=voice_detection,
             chinese_script=ChineseScript(self.chinese_script.currentData()),
+            line_style=LineStyle(self.line_style.currentData()),
         )
 
     def start_running(self) -> None:
@@ -198,6 +209,7 @@ class TranscribePage(Page):
         self.voice_threshold.setValue(settings.voice_threshold)
         self.voice_threshold.setEnabled(settings.use_voice_detection)
         select_by_data(self.chinese_script, settings.chinese_script)
+        select_by_data(self.line_style, settings.line_style)
 
     def store_settings(self, settings: AppSettings) -> None:
         settings.language = self.language.currentData()
@@ -205,6 +217,7 @@ class TranscribePage(Page):
         settings.use_voice_detection = self.use_voice_detection.isChecked()
         settings.voice_threshold = round(self.voice_threshold.value(), 2)
         settings.chinese_script = self.chinese_script.currentData()
+        settings.line_style = self.line_style.currentData()
 
 
 def _with_folders_opened(paths: List[str]) -> List[str]:

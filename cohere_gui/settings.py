@@ -36,10 +36,12 @@ class AppSettings:
     use_voice_detection: bool = TranscriptionRequest().voice_detection is not None
     voice_threshold: float = VoiceDetection().threshold
     chinese_script: str = TranscriptionRequest().chinese_script.value
+    line_style: str = TranscriptionRequest().line_style.value
 
     export_formats: List[str] = field(default_factory=lambda: ["srt"])
     output_dir: str = ""  # empty: next to each source file
     encoding: str = "utf-8"
+    word_timing: bool = False
 
 
 def settings_path() -> str:

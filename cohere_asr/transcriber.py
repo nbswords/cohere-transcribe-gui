@@ -17,7 +17,7 @@ from .shared_batches import SharedBatches
 from .speech_chunks import AudioPiece
 from .timed_words import words_from_alignment
 from .transcript import PieceTranscript, SubtitleLine, Transcript
-from .word_grouping import group_words_into_lines
+from .word_grouping import LineStyle, group_words_into_lines
 
 # Decoding is bound by per-step overhead, so wider batches are nearly free: on
 # 10-minute files 16 pieces ran 12-24% faster than 8, and PyTorch's peak with the
@@ -86,7 +86,7 @@ class CohereTranscriber:
             language=language,
             audio_chunk_index=inputs["audio_chunk_index"],
         )
-        return [PieceTranscript(_lines_of_piece(alignment, piece), hit_token_limit=not ended)
+        return [PieceTranscript(_lines_of_piece(alignment, piece, request.line_style), hit_token_limit=not ended)
                 for alignment, piece, ended in zip(alignments, pieces, self._rows_ended(outputs.sequences))]
 
     def _rows_ended(self, sequences: torch.Tensor) -> List[bool]:
@@ -96,10 +96,10 @@ class CohereTranscriber:
         return torch.isin(sequences, torch.tensor(end_tokens, device=sequences.device)).any(dim=1).tolist()
 
 
-def _lines_of_piece(alignment: dict, piece: AudioPiece) -> List[SubtitleLine]:
+def _lines_of_piece(alignment: dict, piece: AudioPiece, line_style: LineStyle) -> List[SubtitleLine]:
     words = words_from_alignment(alignment, offset_seconds=piece.start_seconds)
     if words:
-        return group_words_into_lines(words)
+        return group_words_into_lines(words, line_style)
     if alignment["text"].strip():
         # Text the aligner could not time keeps the whole piece's span.
         end = piece.start_seconds + piece.seconds

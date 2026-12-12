@@ -16,12 +16,12 @@ from cohere_asr.model_ids import is_cohere_model
 from cohere_asr.script_language import guess_language_from_text
 from cohere_asr.runaway_repeats import MAX_REPEATS, trim_runaway_repeats
 from cohere_asr.speech_chunks import MAX_PIECE_SECONDS, AudioPiece, _pack_regions, split_at_quiet_middle, split_into_pieces
-from cohere_asr.subtitle_writers import (RENDERERS, SUBTITLE_FORMATS, ExportOptions, existing_targets, unique_base_paths,
-                                         write_subtitles)
+from cohere_asr.subtitle_writers import (RENDERERS, SUBTITLE_FORMATS, WORD_TIMED_RENDERERS, ExportOptions,
+                                         existing_targets, unique_base_paths, write_subtitles)
 from cohere_asr.timecode import split_time
 from cohere_asr.timed_words import words_from_alignment
 from cohere_asr.transcript import PieceTranscript, SubtitleLine, TimedWord, Transcript
-from cohere_asr.word_grouping import group_words_into_lines
+from cohere_asr.word_grouping import LineStyle, group_words_into_lines
 
 
 def word(text, start, end):
@@ -90,6 +90,12 @@ class GroupWordsTest(unittest.TestCase):
     def test_joins_chinese_without_spaces(self):
         words = [word("你好", 0, 0.5), word("世界", 0.5, 1.0)]
         self.assertEqual(group_words_into_lines(words)[0].text, "你好世界")
+
+    def test_a_held_note_breaks_speech_but_not_a_song(self):
+        # The aligner ends a held word early, so a sung line shows a gap that is no pause.
+        words = [word("言ってしま", 0, 1.0), word("えば、", 2.1, 2.6)]
+        self.assertEqual(len(group_words_into_lines(words, LineStyle.SPEECH)), 2)
+        self.assertEqual([line.text for line in group_words_into_lines(words, LineStyle.SONG)], ["言ってしまえば、"])
 
 
 class SplitIntoPiecesTest(unittest.TestCase):
@@ -209,6 +215,29 @@ class SubtitleWritersTest(unittest.TestCase):
             self.assertEqual([os.path.basename(path) for path in written], ["talk.srt", "talk.txt"])
             with open(written[1], "rb") as text_file:
                 self.assertEqual(text_file.read(), b"\xef\xbb\xbfHello there.\nOne {two}\n")
+
+
+class WordTimedWritersTest(unittest.TestCase):
+    def setUp(self):
+        self.line = SubtitleLine(1.0, 2.5, "Hello there", [word("Hello", 1.0, 1.5), word(" there", 1.75, 2.5)])
+        self.transcript = Transcript("/music/song.mp3", "en", 5.0, [self.line])
+
+    def test_karaoke_ass_fills_each_word_from_its_start_after_a_lead_in(self):
+        ass = WORD_TIMED_RENDERERS["ass"](self.transcript)
+        self.assertIn("Dialogue: 0,0:00:00.40,0:00:02.50,Default,,0,0,0,,{\\k60}{\\kf75}Hello{\\kf75} there", ass)
+
+    def test_word_timed_lrc_puts_a_time_before_every_word(self):
+        lrc = WORD_TIMED_RENDERERS["lrc"](self.transcript)
+        self.assertIn("[00:01.00]<00:01.00>Hello<00:01.75> there<00:02.50>\n", lrc)
+
+    def test_an_edited_line_spreads_its_new_text_over_its_time(self):
+        self.line.text = "Hi there friend"
+        lrc = WORD_TIMED_RENDERERS["lrc"](self.transcript)
+        self.assertIn("[00:01.00]<00:01.00>Hi<00:01.50> there<00:02.00> friend<00:02.50>\n", lrc)
+
+    def test_other_formats_stay_line_timed(self):
+        for subtitle_format in ("srt", "vtt", "txt", "smi"):
+            self.assertIs(WORD_TIMED_RENDERERS[subtitle_format], RENDERERS[subtitle_format])
 
 
 class TimecodeTest(unittest.TestCase):

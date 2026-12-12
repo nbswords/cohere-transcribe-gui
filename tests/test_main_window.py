@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 import cohere_gui.model_session as model_session  # noqa: E402
 from cohere_asr.progress import Stage  # noqa: E402
 from cohere_asr.shared_batches import Cancelled  # noqa: E402
+from cohere_asr.subtitle_writers import WORD_TIMED_RENDERERS  # noqa: E402
 from cohere_asr.transcript import SubtitleLine, Transcript  # noqa: E402
 from cohere_gui.i18n import set_language  # noqa: E402
 from cohere_gui.main_window import MainWindow  # noqa: E402
@@ -187,6 +188,10 @@ class ResultsEditTest(WindowTestCase):
         self.window.results_page.table.item(0, 0).setText("0:00:09.000")
         self.assertEqual(line.start, 1.0)
         self.assertEqual(self.window.results_page.table.item(0, 0).text(), "0:00:01.000")
+
+    def test_the_word_timing_switch_exports_word_timed_files(self):
+        self.window.results_page.word_timing.setChecked(True)
+        self.assertIs(self.window.results_page.export_options().renderers, WORD_TIMED_RENDERERS)
 
 
 class ChineseInterfaceTest(WindowTestCase):

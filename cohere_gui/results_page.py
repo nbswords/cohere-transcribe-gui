@@ -7,10 +7,10 @@ from typing import Dict, List
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QTableWidgetItem, QWidget
-from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, PrimaryPushButton, PushButton,
+from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, PrimaryPushButton, PushButton, SwitchButton,
                             TableWidget)
 
-from cohere_asr.subtitle_writers import SUBTITLE_FORMATS, ExportOptions
+from cohere_asr.subtitle_writers import RENDERERS, SUBTITLE_FORMATS, WORD_TIMED_RENDERERS, ExportOptions
 from cohere_asr.transcript import SubtitleLine, Transcript
 
 from .i18n import tr
@@ -65,6 +65,11 @@ class ResultsPage(Page):
             format_line.addWidget(box)
         rows.addWidget(option_row(tr("results.formats"), formats))
 
+        self.word_timing = SwitchButton()
+        self.word_timing.setOnText(tr("common.on"))
+        self.word_timing.setOffText(tr("common.off"))
+        rows.addWidget(option_row(tr("results.word_timing"), self.word_timing, tr("results.word_timing.hint")))
+
         self.output_dir = FolderPicker(tr("results.output_dir.placeholder"))
         rows.addWidget(option_row(tr("results.output_dir"), self.output_dir))
 
@@ -110,7 +115,9 @@ class ResultsPage(Page):
         return [name for name, box in self.format_boxes.items() if box.isChecked()]
 
     def export_options(self) -> ExportOptions:
-        return ExportOptions(self.selected_formats(), self.output_dir.folder() or None, self.encoding.currentData())
+        renderers = WORD_TIMED_RENDERERS if self.word_timing.isChecked() else RENDERERS
+        return ExportOptions(self.selected_formats(), self.output_dir.folder() or None, self.encoding.currentData(),
+                             renderers)
 
     def _selected_paths(self) -> List[str]:
         path = self.file_choice.currentData()
@@ -164,11 +171,13 @@ class ResultsPage(Page):
             box.setChecked(name in settings.export_formats)
         self.output_dir.set_folder(settings.output_dir)
         select_by_data(self.encoding, settings.encoding)
+        self.word_timing.setChecked(settings.word_timing)
 
     def store_settings(self, settings: AppSettings) -> None:
         settings.export_formats = self.selected_formats()
         settings.output_dir = self.output_dir.folder()
         settings.encoding = self.encoding.currentData()
+        settings.word_timing = self.word_timing.isChecked()
 
 
 def _checked_time(line: SubtitleLine, attribute: str, text: str) -> float:

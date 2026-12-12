@@ -6,7 +6,8 @@ so lines are cut here: at sentence ends, pauses and length limits. Words
 carry their own leading space (see timed_words), so lines join them as-is.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from enum import Enum
 from typing import List, Tuple
 
 from .transcript import SubtitleLine, TimedWord
@@ -24,13 +25,27 @@ class SubtitleLineLimits:
     min_chars_before_clause_break: int = 42
 
 
-LINE_LIMITS_SPACED = SubtitleLineLimits()
+class LineStyle(Enum):
+    SPEECH = "speech"
+    SONG = "song"
+
+
+SPEECH_LIMITS_SPACED = SubtitleLineLimits()
 # Chinese and Japanese pack more meaning per character, so lines are shorter.
-LINE_LIMITS_UNSPACED = SubtitleLineLimits(max_chars=36, min_chars_before_clause_break=18)
+SPEECH_LIMITS_UNSPACED = SubtitleLineLimits(max_chars=36, min_chars_before_clause_break=18)
+# The aligner ends a held note early, so a sung line shows gaps that are no pause; only a long one
+# breaks it (tested on Japanese and English songs: 0.8 s cut lines mid-word, 1.5 s kept them whole).
+SONG_SILENCE_SECONDS = 1.5
+LINE_LIMITS = {
+    LineStyle.SPEECH: (SPEECH_LIMITS_SPACED, SPEECH_LIMITS_UNSPACED),
+    LineStyle.SONG: (replace(SPEECH_LIMITS_SPACED, max_silence_seconds=SONG_SILENCE_SECONDS),
+                     replace(SPEECH_LIMITS_UNSPACED, max_silence_seconds=SONG_SILENCE_SECONDS)),
+}
 
 
-def group_words_into_lines(words: List[TimedWord]) -> List[SubtitleLine]:
-    limits = LINE_LIMITS_SPACED if _mostly_spaced(words) else LINE_LIMITS_UNSPACED
+def group_words_into_lines(words: List[TimedWord], style: LineStyle = LineStyle.SPEECH) -> List[SubtitleLine]:
+    spaced_limits, unspaced_limits = LINE_LIMITS[style]
+    limits = spaced_limits if _mostly_spaced(words) else unspaced_limits
 
     lines: List[List[TimedWord]] = []
     current: List[TimedWord] = []
