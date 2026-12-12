@@ -137,9 +137,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "en": "File {index} of {total}: {name}",
     },
     "transcribe.file_done": {
-        "zh_TW": "完成：{name}（{lines} 行，{seconds:.1f} 秒）",
-        "zh_CN": "完成：{name}（{lines} 行，{seconds:.1f} 秒）",
-        "en": "Done: {name} ({lines} lines, {seconds:.1f} s)",
+        "zh_TW": "完成：{name}（{lines} 行，花了 {seconds:.1f} 秒）",
+        "zh_CN": "完成：{name}（{lines} 行，用时 {seconds:.1f} 秒）",
+        "en": "Done: {name} ({lines} lines, took {seconds:.1f} s)",
     },
     "transcribe.file_failed": {
         "zh_TW": "失敗：{name}：{error}",
