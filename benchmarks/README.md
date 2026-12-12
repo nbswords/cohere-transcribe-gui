@@ -74,10 +74,12 @@ Error rate, lower is better. "Short" is the 60 clips one by one; "long" is the o
 | Whisper large-v3-turbo + silence skipping | 7.35% | 68.66% | 4.38% | 4.45% | 8.99% | 11.18% | 5.46% | 19.45% | 4.38% | 16.11% |
 | Whisper large-v3-turbo, tuned faster-whisper-GUI settings | 6.95% | 68.50% | 4.31% | 4.38% | 9.33% | 9.04% | 5.46% | 21.33% | 4.17% | 16.84% |
 
-Speed and resources. Speed is how many times faster than real time the long files were transcribed; "load" is the
-time to load the model.
+Speed and resources. **Speed** compares with real time, the length of the audio itself: 1× would take 10 minutes
+for a 10-minute file, and 87× takes about 7 seconds (an hour of audio in about 41 seconds). It is the audio length
+divided by the time to read, decode and transcribe it (often called RTFx). **Load** is the time to load the model, not
+counted in the speed.
 
-| | Speed on long files | Load (s) | GPU memory (MiB) | 300 short clips (s) |
+| | Speed on long files (× real time) | Load (s) | GPU memory (MiB) | 300 short clips (s) |
 | --- | --- | --- | --- | --- |
 | **Cohere 2.0 (this app)** | 87× | 14.1 | 6103 | 🥇 **56.3** |
 | Cohere 2.0, one file at a time | 84× | 12.9 | 6195 | 368.4 |

@@ -79,6 +79,8 @@ Tested on public FLEURS read-speech recordings (one 10–14 minute file per lang
 Whisper was run with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 1.1.1, the library most Whisper apps use, at its default settings.
 With silence skipping or tuned faster-whisper-GUI settings Whisper did better on some languages but much worse on English (68%); Cohere stayed ahead on every long file.
 
+Speed is compared with the audio's own length: 87× means a 10-minute recording takes about 7 seconds.
+
 Read speech is clean; noise, music or casual conversation can change the results. See [benchmarks/](benchmarks/README.md) for the method, every setup and all numbers.
 
 ## Run from source

@@ -79,6 +79,8 @@
 Whisper 是用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 1.1.1（多數 Whisper 程式使用的函式庫）的預設設定執行。
 開啟略過靜音、或用調校過的 faster-whisper-GUI 設定時，Whisper 在部分語言較好，但英文會差很多（68%）；所有長檔仍是 Cohere 最準。
 
+速度是和錄音本身的長度相比：87 倍代表 10 分鐘的錄音約 7 秒轉完。
+
 朗讀錄音很乾淨；有雜音、音樂或日常對話時，結果可能不同。測試方法、所有設定和完整數據見 [benchmarks/](benchmarks/README.md)（英文）。
 
 ## 從原始碼執行
