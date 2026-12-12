@@ -14,7 +14,7 @@ This is an independent community project, not made by Cohere.
 
 ## Download and install (Windows)
 
-1. From the [latest release](https://github.com/nbswords/cohere-transcribe-gui/releases/latest), download **both** .zip files: `…part1of2.zip` and `…part2of2.zip`.
+1. From the [latest release](https://github.com/nbswords/cohere-transcribe-gui/releases/latest), download **both** .zip files: `….part1.zip` and `….part2.zip`.
 2. Extract **both into the same folder**: right-click a file → **Extract All…** → choose the same destination both times.
 3. Open the `CohereTranscribeGUI` folder and double-click **CohereTranscribeGUI.exe**.
    If Windows says "Windows protected your PC", click **More info** → **Run anyway**.

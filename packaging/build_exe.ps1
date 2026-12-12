@@ -33,6 +33,6 @@ Get-ChildItem $AppDir -Recurse -Filter *.lib | Remove-Item
 Copy-Item (Join-Path $Root "LICENSE") $AppDir
 Copy-Item (Join-Path $PSScriptRoot "README-release.txt") (Join-Path $AppDir "README.txt")
 
-$ArchiveStem = Join-Path $Dist "CohereTranscribeGUI-$Version-windows-x64-$Torch"
+$ArchiveStem = Join-Path $Dist "CohereTranscribeGUI-v$Version"
 Remove-Item "$ArchiveStem*.zip" -ErrorAction SilentlyContinue
 Invoke-Native (Join-Path $BuildVenv "Scripts\python.exe") @((Join-Path $PSScriptRoot "pack_release.py"), $AppDir, $ArchiveStem)

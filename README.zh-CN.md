@@ -14,7 +14,7 @@
 
 ## 下载与安装（Windows）
 
-1. 到[最新版本](https://github.com/nbswords/cohere-transcribe-gui/releases/latest)下载**两个** .zip 文件：`…part1of2.zip` 和 `…part2of2.zip`。
+1. 到[最新版本](https://github.com/nbswords/cohere-transcribe-gui/releases/latest)下载**两个** .zip 文件：`….part1.zip` 和 `….part2.zip`。
 2. 两个文件都**解压到同一个文件夹**：在文件上点右键 →“全部解压缩”→ 两次都选同一个目标位置。
 3. 打开 `CohereTranscribeGUI` 文件夹，双击 **CohereTranscribeGUI.exe**。
    如果出现“Windows 已保护你的电脑”，点“更多信息”→“仍要运行”。

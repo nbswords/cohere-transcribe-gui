@@ -62,7 +62,7 @@ class ReleaseZipTest(unittest.TestCase):
                     archive.extractall(unpacked)
 
             self.assertEqual([os.path.basename(part) for part in parts],
-                             ["release-part1of3.zip", "release-part2of3.zip", "release-part3of3.zip"])
+                             ["release.part1.zip", "release.part2.zip", "release.part3.zip"])
             self.assertTrue(all(os.path.getsize(part) <= 1000 + 400 for part in parts))
             with zipfile.ZipFile(parts[0]) as archive:
                 self.assertIn("App/App.exe", archive.namelist())

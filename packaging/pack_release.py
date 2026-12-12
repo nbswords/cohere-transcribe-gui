@@ -37,11 +37,11 @@ def pack(app_folder: str, archive_stem: str) -> list[str]:
         if archive is None or archive.fp.tell() + size > MAX_PART_BYTES:
             if archive is not None:
                 archive.close()
-            parts.append(f"{archive_stem}-part{len(parts) + 1}.zip")
+            parts.append(f"{archive_stem}.part{len(parts) + 1}.zip")
             archive = zipfile.ZipFile(parts[-1], "w", zipfile.ZIP_DEFLATED, compresslevel=6)
         archive.write(os.path.join(app_folder, path), f"{top_folder}/{path.replace(os.sep, '/')}")
     archive.close()
-    return _name_by_count(parts, archive_stem)
+    return _without_part_number_when_alone(parts, archive_stem)
 
 
 def _files_in_packing_order(app_folder: str) -> list[tuple[str, int]]:
@@ -53,15 +53,11 @@ def _files_in_packing_order(app_folder: str) -> list[tuple[str, int]]:
     return sorted(files, key=lambda file: (file[1] >= LARGE_FILE_BYTES, file[0]))
 
 
-def _name_by_count(parts: list[str], archive_stem: str) -> list[str]:
-    # The names say how many parts there are, so someone missing one can tell.
-    if len(parts) == 1:
-        final_names = [f"{archive_stem}.zip"]
-    else:
-        final_names = [f"{archive_stem}-part{index}of{len(parts)}.zip" for index in range(1, len(parts) + 1)]
-    for part, final_name in zip(parts, final_names):
-        os.replace(part, final_name)
-    return final_names
+def _without_part_number_when_alone(parts: list[str], archive_stem: str) -> list[str]:
+    if len(parts) > 1:
+        return parts
+    os.replace(parts[0], f"{archive_stem}.zip")
+    return [f"{archive_stem}.zip"]
 
 
 if __name__ == "__main__":
