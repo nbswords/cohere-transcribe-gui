@@ -248,6 +248,38 @@ class LoadAudioTest(unittest.TestCase):
         first_sound = int(np.argmax(np.abs(samples) > 0.1)) / SAMPLING_RATE
         self.assertAlmostEqual(first_sound, 2.0, delta=0.1)
 
+    def test_an_mp3_with_a_tag_at_its_end_still_loads(self):
+        # Some MP3s end in an APEv2 tag holding a cover image. The demuxer reads it as audio: most of it
+        # fails to decode, and a stray piece can decode as a frame in another format. Players skip both.
+        from cohere_asr.audio import load_audio
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "tagged.mp3")
+            audio = _mp3_tone(path, layout="stereo", seconds=2.0)
+            frame_header = audio[audio.find(b"\xff\xfb"):][:4]
+            noise = np.random.default_rng(0).integers(0, 256, 400, dtype=np.uint8).tobytes()
+            stray_mono_frames = _mp3_tone(os.path.join(folder, "stray.mp3"), layout="mono", seconds=0.1)
+            tag_data = (frame_header + noise) * 50 + stray_mono_frames
+            ape_header = b"APETAGEX" + (2000).to_bytes(4, "little") + len(tag_data).to_bytes(4, "little") + bytes(16)
+            with open(path, "ab") as file:
+                file.write(ape_header + tag_data)
+            samples = load_audio(path)
+        self.assertAlmostEqual(len(samples) / SAMPLING_RATE, 2.0, delta=0.1)
+
+
+def _mp3_tone(path: str, layout: str, seconds: float) -> bytes:
+    import av
+    channels = 2 if layout == "stereo" else 1
+    with av.open(path, "w") as container:
+        stream = container.add_stream("libmp3lame", rate=48000)
+        stream.layout = layout
+        tone = (np.sin(np.arange(int(seconds * 48000)) / 5) * 20000).astype(np.int16)
+        sound = av.AudioFrame.from_ndarray(np.tile(tone, channels).reshape(1, -1), format="s16", layout=layout)
+        sound.sample_rate, sound.pts = 48000, 0
+        container.mux(stream.encode(sound))
+        container.mux(stream.encode(None))
+    with open(path, "rb") as file:
+        return file.read()
+
 
 class ModelFilesTest(unittest.TestCase):
     def test_a_failed_download_reports_its_own_error_when_nothing_is_cached(self):
