@@ -6,8 +6,8 @@ How the numbers in the main README were measured, so anyone can check or repeat 
 
 - On 10 to 14 minute recordings, Cohere Transcribe 2.0 as this app runs it makes about a third to a tenth of
   Whisper large-v3's errors (run with the faster-whisper library at its defaults), and runs 12 times as fast
-  (87× against 7× real time). No Whisper setup tried, including tuned faster-whisper-GUI settings, came closer
-  than Cohere on any long file.
+  (87× against 7× real time). Every Whisper setup tried, including tuned faster-whisper-GUI settings, made more
+  errors than Cohere on every long file.
 - On short clips the models are closer, but Cohere 2.0 still has the lowest error rate in every language.
 - The app transcribes 300 short clips in 56 s, against 230 s for Whisper large-v3 and 86 s for large-v3-turbo.
 
