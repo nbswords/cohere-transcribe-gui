@@ -1,3 +1,5 @@
+<img src="cohere_gui/assets/app_icon.svg" alt="" width="96" align="right">
+
 # Cohere Transcribe 语音转字幕
 
 [English](README.md) | [繁體中文](README.zh-TW.md) | **简体中文**
@@ -12,10 +14,11 @@
 
 ## 下载与运行
 
-1. 打开[最新版本](https://github.com/nbswords/cohere-transcribe-gui/releases/latest)，同一版本的**每一个**编号分卷都要下载：
-   `CohereTranscribeGUI-…-cu128.7z.001`、`….7z.002` 等。
-2. 把所有分卷放在同一个文件夹。安装 [7-Zip](https://www.7-zip.org/) 后，在 `.001` 文件上点右键，选
-   **7-Zip > 提取到当前位置**，7-Zip 会自动把分卷合并。
+1. 打开[最新版本](https://github.com/nbswords/cohere-transcribe-gui/releases/latest)，同一版本的**每一个** .zip 文件都要下载：
+   `CohereTranscribeGUI-…-cu128-part1of2.zip` 和 `…-part2of2.zip`（文件名会写共有几个）。程序太大，GitHub 无法放成单个文件，
+   所以分成几个普通的 .zip 文件，不需要另外安装软件。
+2. 把**每一个** .zip 都解压到**同一个**文件夹，例如 `C:\Apps`：在文件上点右键，选 **全部解压缩…**，
+   目标填这个文件夹，每个文件都做一次。每个 .zip 各装同一个 `CohereTranscribeGUI` 文件夹的一部分，合起来才是完整的程序。
 3. 打开解压出来的 `CohereTranscribeGUI` 文件夹，双击 **CohereTranscribeGUI.exe**。
    如果 Windows 显示“Windows 已保护你的电脑”，点 **更多信息 > 仍要运行**：这个程序没有数字签名。
 4. 添加文件后点 **开始转录**。第一次会从 Hugging Face 下载模型（2B 约 4.3 GB，nano 约 1 GB），所以第一次会比较久。
@@ -25,7 +28,7 @@
 - Windows 10 或 11（64 位）。
 - NVIDIA 显卡：2B 模型需 8 GB 以上显存（实际约用 6 GB），nano 需 4 GB；驱动程序 570 版以上（CUDA 12.8）。
   没有 NVIDIA 显卡也能用 CPU 运行，但会慢很多倍。
-- 安装时约需 12 GB 可用空间：下载文件 2 GB、程序 5.3 GB、模型最多 4.3 GB。解压后可删除下载的分卷，剩约 10 GB。
+- 安装时约需 13 GB 可用空间：下载文件 3.2 GB、程序 5.3 GB、模型最多 4.3 GB。解压后可删除下载的 .zip 文件，剩约 10 GB。
 
 ## 功能
 
@@ -112,8 +115,7 @@ Cohere Transcribe 2.0 需要开发中版本的 `transformers`，已固定在测�
 
 运行测试：`.venv\Scripts\python -m unittest discover tests`，都不需要模型或 GPU。
 
-自己构建发布版：安装 [7-Zip](https://www.7-zip.org/) 后运行 `.\packaging\build_exe.ps1 -Version 1.0.0`，
-程序文件夹和 7-Zip 分卷会输出到 `dist\`。
+自己构建发布版：运行 `.\packaging\build_exe.ps1 -Version 1.0.0`，程序文件夹和发布用的 .zip 文件会输出到 `dist\`。
 
 | 文件夹 | 内容 |
 | --- | --- |

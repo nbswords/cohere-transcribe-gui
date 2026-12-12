@@ -1,3 +1,5 @@
+<img src="cohere_gui/assets/app_icon.svg" alt="" width="96" align="right">
+
 # Cohere Transcribe GUI
 
 **English** | [繁體中文](README.zh-TW.md) | [简体中文](README.zh-CN.md)
@@ -13,10 +15,12 @@ This is an independent community project. It is not made or endorsed by Cohere.
 ## Download and run
 
 1. Open the [latest release](https://github.com/nbswords/cohere-transcribe-gui/releases/latest) and download
-   **every** numbered part of the same version: `CohereTranscribeGUI-…-cu128.7z.001`, `….7z.002` and so on.
-2. Put the parts in the same folder. With [7-Zip](https://www.7-zip.org/) installed, right-click the `.001`
-   file and choose **7-Zip > Extract Here**. 7-Zip joins the parts by itself.
-3. Open the new `CohereTranscribeGUI` folder and double-click **CohereTranscribeGUI.exe**.
+   **every** part of the same version: `CohereTranscribeGUI-…-cu128-part1of2.zip` and `…-part2of2.zip` (the name says how many parts there are).
+   The app is too large for one GitHub download, so it comes in several ordinary .zip files; no extra software is needed.
+2. Extract **every** part into the **same** folder, for example `C:\Apps`: right-click a part, choose
+   **Extract All…**, type that folder as the destination, and repeat for each part. Each part holds a different
+   share of the same `CohereTranscribeGUI` folder, so together they make the whole app.
+3. Open the `CohereTranscribeGUI` folder and double-click **CohereTranscribeGUI.exe**.
    If Windows shows "Windows protected your PC", click **More info > Run anyway**: the app is not code-signed.
 4. Add a file and press **Start**. The first time, the app downloads the model from Hugging Face
    (about 4.3 GB for the 2B model, 1 GB for nano), so the first start takes a while.
@@ -27,7 +31,7 @@ You need:
 - An NVIDIA graphics card with at least 8 GB of memory for the 2B model (it uses about 6 GB), or 4 GB for nano,
   and an NVIDIA driver from version 570 on (CUDA 12.8). Without one, the app still runs on the CPU, but many
   times slower.
-- About 12 GB of free disk space while installing: 2 GB for the download, 5.3 GB for the app and up to 4.3 GB
+- About 13 GB of free disk space while installing: 3.2 GB for the download, 5.3 GB for the app and up to 4.3 GB
   for the model. The downloaded parts can be deleted once extracted, leaving about 10 GB.
 
 ## What it does
@@ -123,8 +127,8 @@ Cohere Transcribe 2.0 needs a development version of `transformers`, which is pi
 
 Run the tests with `.venv\Scripts\python -m unittest discover tests`. None of them needs the model or a GPU.
 
-To build the release yourself, install [7-Zip](https://www.7-zip.org/) and run
-`.\packaging\build_exe.ps1 -Version 1.0.0`. It writes the app folder and the 7-Zip parts into `dist\`.
+To build the release yourself, run `.\packaging\build_exe.ps1 -Version 1.0.0`. It writes the app folder and
+the release .zip files into `dist\`.
 
 | Folder | What is in it |
 | --- | --- |

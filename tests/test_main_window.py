@@ -88,6 +88,9 @@ class WindowTestCase(unittest.TestCase):
 
 
 class LifecycleTest(WindowTestCase):
+    def test_title_bar_shows_the_app_icon(self):
+        self.assertFalse(self.window.titleBar.iconLabel.pixmap().isNull())
+
     def test_start_loads_the_model_then_transcribes(self):
         self.press_start()
         self.assertTrue(wait_until(lambda: self.window.results_page.transcripts))

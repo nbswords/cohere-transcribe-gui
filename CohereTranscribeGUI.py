@@ -8,6 +8,7 @@ import threading
 
 from PySide6.QtWidgets import QApplication
 
+from cohere_gui.app_icon import app_icon
 from cohere_gui.i18n import resolve_language, set_language
 from cohere_gui.main_window import MainWindow
 from cohere_gui.settings import load_settings, settings_path
@@ -18,6 +19,7 @@ def main() -> int:
     _give_a_windowed_build_output_streams()
     app = QApplication(sys.argv)
     app.setApplicationName("CohereTranscribeGUI")
+    app.setWindowIcon(app_icon())
     settings_file = settings_path()
     _log_to_file_next_to(settings_file)
     _log_uncaught_errors()

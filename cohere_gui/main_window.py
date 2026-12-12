@@ -14,6 +14,7 @@ from cohere_asr.transcriber import CohereTranscriber, LoadOptions
 from cohere_asr.request import TranscriptionRequest
 from cohere_asr.transcript import Transcript
 
+from .app_icon import app_icon
 from .i18n import tr
 from .model_page import ModelPage
 from .model_session import ModelSession
@@ -55,6 +56,8 @@ class MainWindow(FluentWindow):
             page.apply_settings(settings)
 
         self.setWindowTitle(tr("app.title"))
+        # The Fluent title bar shows only an icon set on the window, not the application's.
+        self.setWindowIcon(app_icon())
         self.resize(1100, 820)
         self.setAcceptDrops(True)
 

@@ -1,8 +1,8 @@
-# Builds the Windows release: CohereTranscribeGUI.exe in one folder, packed into 7-Zip parts small
-# enough for GitHub releases (2 GB per file).
+# Builds the Windows release: CohereTranscribeGUI.exe in one folder, packed into .zip files small
+# enough for GitHub releases (under 2 GiB each).
 #
 # Usage: .\packaging\build_exe.ps1 -Version 1.0.0 [-Torch cu128|cu126|cpu]
-# Needs uv and 7-Zip (7z.exe on PATH or in its default folder).
+# Needs uv.
 param(
     [Parameter(Mandatory = $true)][string]$Version,
     [ValidateSet("cu128", "cu126", "cpu")][string]$Torch = "cu128"
@@ -33,9 +33,6 @@ Get-ChildItem $AppDir -Recurse -Filter *.lib | Remove-Item
 Copy-Item (Join-Path $Root "LICENSE") $AppDir
 Copy-Item (Join-Path $PSScriptRoot "README-release.txt") (Join-Path $AppDir "README.txt")
 
-$SevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
-if (-not $SevenZip) { $SevenZip = "C:\Program Files\7-Zip\7z.exe" }
-$Archive = Join-Path $Dist "CohereTranscribeGUI-$Version-windows-x64-$Torch.7z"
-Remove-Item "$Archive*" -ErrorAction SilentlyContinue
-Invoke-Native $SevenZip @("a", "-t7z", "-mx=7", "-v1900m", $Archive, $AppDir)
-Get-ChildItem "$Archive*" | ForEach-Object { "{0}  {1:N0} MB" -f $_.Name, ($_.Length / 1MB) }
+$ArchiveStem = Join-Path $Dist "CohereTranscribeGUI-$Version-windows-x64-$Torch"
+Remove-Item "$ArchiveStem*.zip" -ErrorAction SilentlyContinue
+Invoke-Native (Join-Path $BuildVenv "Scripts\python.exe") @((Join-Path $PSScriptRoot "pack_release.py"), $AppDir, $ArchiveStem)
