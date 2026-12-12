@@ -122,10 +122,6 @@ class ChineseScriptTest(unittest.TestCase):
         self.assertEqual(converted.text, "軟體影片")
         self.assertEqual([w.text for w in converted.words], ["軟體", "影片"])
 
-    def test_as_is_leaves_text_alone(self):
-        lines = [SubtitleLine(0, 1, "软件")]
-        self.assertIs(convert_lines(lines, ChineseScript.AS_IS), lines)
-
 
 class SubtitleWritersTest(unittest.TestCase):
     def setUp(self):

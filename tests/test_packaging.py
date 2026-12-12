@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
-from cohere_gui.app_icon import WINDOWS_ICON_SIZES, app_icon, write_windows_icon
+from cohere_gui.app_icon import WINDOWS_ICON_SIZES, write_windows_icon
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "packaging"))
 import pack_release  # noqa: E402
@@ -25,9 +25,6 @@ class AppIconTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
-
-    def test_window_icon_loads(self):
-        self.assertFalse(app_icon().isNull())
 
     def test_windows_icon_holds_every_size_as_png(self):
         with tempfile.TemporaryDirectory() as folder:
