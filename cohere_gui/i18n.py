@@ -150,7 +150,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
     "transcribe.finished_detail": {
         "zh_TW": "{done} 個檔案完成，{failed} 個失敗，共花了 {time}。",
         "zh_CN": "{done} 个文件完成，{failed} 个失败，共用时 {time}。",
-        "en": "{done} files done, {failed} failed, in {time} in all.",
+        "en": "{done} files done, {failed} failed. Took {time} in all.",
     },
     "transcribe.cancelled": {"zh_TW": "已取消", "zh_CN": "已取消", "en": "Cancelled"},
     "transcribe.stage.reading_audio": {"zh_TW": "讀取音訊", "zh_CN": "读取音频", "en": "Reading audio"},
