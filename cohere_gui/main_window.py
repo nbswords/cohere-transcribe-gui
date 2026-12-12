@@ -3,6 +3,7 @@
 
 import logging
 import os
+import time
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -21,6 +22,7 @@ from .model_session import ModelSession
 from .results_page import ResultsPage
 from .settings import AppSettings, save_settings
 from .settings_page import SettingsPage
+from .time_text import format_duration
 from .transcribe_page import TranscribePage
 from .workers import TranscribeWorker
 
@@ -153,6 +155,7 @@ class MainWindow(FluentWindow):
     def _run_worker(self, batch: PendingBatch) -> None:
         paths = batch.paths
         self.finished_count = self.failed_count = 0
+        self.batch_started = time.monotonic()
         self.model_page.lock_controls()
         worker = TranscribeWorker(self.model.transcriber, paths, batch.request, self)
         worker.file_started.connect(lambda index, path: self.transcribe_page.show_current_file(
@@ -166,11 +169,11 @@ class MainWindow(FluentWindow):
         self.transcribe_worker = worker
         worker.start()
 
-    def _on_file_done(self, transcript: Transcript, seconds: float) -> None:
+    def _on_file_done(self, transcript: Transcript) -> None:
         self.finished_count += 1
         self.results_page.add_transcript(transcript)
         self.transcribe_page.add_log_line(tr("transcribe.file_done", name=os.path.basename(transcript.source_path),
-                                             lines=len(transcript.lines), seconds=seconds))
+                                             length=format_duration(transcript.duration), lines=len(transcript.lines)))
 
     def _on_file_failed(self, path: str, error: str) -> None:
         log.error("transcription failed for %s: %s", path, error)
@@ -181,8 +184,11 @@ class MainWindow(FluentWindow):
         self._end_batch()
         self.transcribe_page.show_current_file("")
         self.transcribe_page.show_finished()
-        self._notify_success(tr("transcribe.finished_detail", done=self.finished_count, failed=self.failed_count),
-                             title=tr("transcribe.finished"))
+        # Files share GPU batches, so their times overlap; only the batch's total time means something.
+        summary = tr("transcribe.finished_detail", done=self.finished_count, failed=self.failed_count,
+                     time=format_duration(time.monotonic() - self.batch_started))
+        self.transcribe_page.add_log_line(summary)
+        self._notify_success(summary, title=tr("transcribe.finished"))
         if self.finished_count:
             self.switchTo(self.results_page)
 

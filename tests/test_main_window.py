@@ -97,6 +97,13 @@ class LifecycleTest(WindowTestCase):
         self.assertTrue(wait_until(lambda: not self.window.transcribe_page.running))
         self.assertEqual(FakeLoadWorker.started_loads, 1)
 
+    def test_the_log_gives_each_file_its_audio_length_and_the_batch_its_total_time(self):
+        self.press_start()
+        self.assertTrue(wait_until(lambda: not self.window.transcribe_page.running and self.window.results_page.transcripts))
+        log_lines = self.window.transcribe_page.log.toPlainText().splitlines()
+        self.assertEqual(log_lines[0], "Done: talk.wav (1 s of audio, 1 lines)")
+        self.assertRegex(log_lines[-1], r"^1 files done, 0 failed, in \d+ s in all\.$")
+
     def test_cancel_while_loading_starts_no_batch(self):
         self.press_start()
         self.press_start()  # the button now reads Cancel

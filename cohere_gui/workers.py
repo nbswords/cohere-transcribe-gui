@@ -2,8 +2,7 @@
 """Background threads for the slow steps, so the window stays responsive."""
 
 import logging
-import time
-from typing import Dict, List
+from typing import List
 
 from PySide6.QtCore import QThread, Signal
 
@@ -37,7 +36,7 @@ class ModelLoadWorker(QThread):
 class TranscribeWorker(QThread):
     file_started = Signal(int, str)  # index, path
     progress = Signal(float, str, float)  # batch fraction 0..1, Stage value, seconds left (-1: not known yet)
-    file_done = Signal(object, float)  # Transcript, seconds taken
+    file_done = Signal(object)  # Transcript
     file_failed = Signal(str, str)  # path, error
     batch_done = Signal()
     batch_cancelled = Signal()
@@ -72,10 +71,8 @@ class _SignalEvents:
         shares = (STAGE_SHARES_WITH_VOICE_DETECTION if worker.request.voice_detection
                   else STAGE_SHARES_WITHOUT_VOICE_DETECTION)
         self.progress = BatchProgress(len(worker.paths), shares)
-        self.started: Dict[int, float] = {}
 
     def file_started(self, index: int, path: str) -> None:
-        self.started[index] = time.perf_counter()
         self.worker.file_started.emit(index, path)
 
     def stage_progress(self, index: int, stage: Stage, fraction: float) -> None:
@@ -83,7 +80,7 @@ class _SignalEvents:
 
     def file_done(self, index: int, transcript: Transcript) -> None:
         self._emit_progress(self.progress.finish_file(index), Stage.TRANSCRIBING)
-        self.worker.file_done.emit(transcript, time.perf_counter() - self.started[index])
+        self.worker.file_done.emit(transcript)
 
     def file_failed(self, index: int, path: str, error: Exception) -> None:
         self._emit_progress(self.progress.finish_file(index), Stage.TRANSCRIBING)

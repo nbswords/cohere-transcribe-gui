@@ -137,9 +137,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "en": "File {index} of {total}: {name}",
     },
     "transcribe.file_done": {
-        "zh_TW": "完成：{name}（{lines} 行，花了 {seconds:.1f} 秒）",
-        "zh_CN": "完成：{name}（{lines} 行，用时 {seconds:.1f} 秒）",
-        "en": "Done: {name} ({lines} lines, took {seconds:.1f} s)",
+        "zh_TW": "完成：{name}（音檔長 {length}，{lines} 行）",
+        "zh_CN": "完成：{name}（音频长 {length}，{lines} 行）",
+        "en": "Done: {name} ({length} of audio, {lines} lines)",
     },
     "transcribe.file_failed": {
         "zh_TW": "失敗：{name}：{error}",
@@ -148,9 +148,9 @@ STRINGS: Dict[str, Dict[str, str]] = {
     },
     "transcribe.finished": {"zh_TW": "轉錄完成", "zh_CN": "转录完成", "en": "Transcription finished"},
     "transcribe.finished_detail": {
-        "zh_TW": "{done} 個檔案完成，{failed} 個失敗。",
-        "zh_CN": "{done} 个文件完成，{failed} 个失败。",
-        "en": "{done} files done, {failed} failed.",
+        "zh_TW": "{done} 個檔案完成，{failed} 個失敗，共花了 {time}。",
+        "zh_CN": "{done} 个文件完成，{failed} 个失败，共用时 {time}。",
+        "en": "{done} files done, {failed} failed, in {time} in all.",
     },
     "transcribe.cancelled": {"zh_TW": "已取消", "zh_CN": "已取消", "en": "Cancelled"},
     "transcribe.stage.reading_audio": {"zh_TW": "讀取音訊", "zh_CN": "读取音频", "en": "Reading audio"},
