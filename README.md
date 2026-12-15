@@ -69,7 +69,7 @@ Tips:
 
 ## Accuracy compared with Whisper
 
-Tested on public FLEURS read-speech recordings (one 10–14 minute file per language) on an RTX 4070 Ti. Lower error rates are better; 🥇 marks the best in each column.
+Tested on public FLEURS read-speech recordings (one 10–14 minute file per language) on an RTX 4070 Ti. Error rate is the share of words the model got wrong, missed or added, compared with a human transcript: word error rate (WER) for English and Spanish, character error rate (CER) for Chinese, Japanese and Korean, which do not put spaces between words. Lower is better; 🥇 marks the best in each column.
 
 | Model | Error rate (en / es / zh / ja / ko) | Speed (× real time) |
 | --- | --- | --- |

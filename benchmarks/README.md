@@ -19,9 +19,11 @@ How the numbers in the main README were measured, so anyone can check or repeat 
 - **Short**: each clip on its own (about 10 s each).
 - **Long**: the same 60 clips joined into one 10 to 14 minute file per language, with 0.8 s of silence between clips.
   This is the subtitle use case, and it also tests how each tool cuts long audio.
-- **Scoring**: word error rate (WER) for English and Spanish, after Whisper's text normalizers. Character error rate
-  (CER) for Chinese, Japanese and Korean, ignoring punctuation and spacing, with Chinese converted to Simplified on
-  both sides. Lower is better.
+- **Scoring**: word error rate (WER) for English and Spanish: the words substituted, deleted and inserted, divided by
+  the number of words in the human transcript, after Whisper's text normalizers. It can exceed 100% when a model
+  repeats itself. Chinese, Japanese and Korean put no spaces between words, so they use character error rate (CER),
+  the same count over characters, ignoring punctuation and spacing, with Chinese converted to Simplified on both
+  sides. Lower is better.
 - **Speed**: audio length divided by wall-clock time on the long files, including audio decoding. One warm-up file
   runs first and is not timed. Higher is better. "300 short clips" is the wall-clock time for all short clips.
 - **GPU memory**: the most memory in use while the setup ran, minus what was in use before it started.
