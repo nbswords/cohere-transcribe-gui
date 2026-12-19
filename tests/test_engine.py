@@ -400,6 +400,9 @@ class RecordedEvents:
     def file_failed(self, index, path, error):
         self.failed[index] = str(error)
 
+    def memory_ran_short(self, pieces_per_batch):
+        pass
+
     def cancel_requested(self):
         return self.stop_after_batches is not None and self.batches >= self.stop_after_batches
 
@@ -417,6 +420,38 @@ class FakeModel:
         return [PieceTranscript([SubtitleLine(piece.start_seconds, piece.start_seconds + 1, f"{len(piece.samples)}")],
                                 hit_token_limit=self.loops_over is not None and piece.seconds > self.loops_over)
                 for piece in pieces]
+
+
+class MemoryFittingBatchesTest(unittest.TestCase):
+    """A batch that runs out of graphics memory is retried in halves, and later batches stay small."""
+
+    def runner(self, fits):
+        import torch
+        from cohere_asr.memory_fitting import MemoryFittingBatches
+        self.sizes_tried, self.sizes_reported = [], []
+
+        def run_batch(pieces):
+            self.sizes_tried.append(len(pieces))
+            if len(pieces) > fits:
+                raise torch.cuda.OutOfMemoryError("out of memory")
+            return [f"text {piece}" for piece in pieces]
+
+        return MemoryFittingBatches(run_batch, 16, release_memory=lambda: None,
+                                    on_smaller_batches=self.sizes_reported.append)
+
+    def test_halves_until_the_batch_fits_and_keeps_every_piece_in_order(self):
+        runner = self.runner(fits=5)
+        self.assertEqual(runner(list(range(16))), [f"text {piece}" for piece in range(16)])
+        self.assertEqual(self.sizes_reported, [8, 4])
+        self.assertEqual(runner(list(range(6))), [f"text {piece}" for piece in range(6)])
+        self.assertEqual(self.sizes_tried, [16, 8, 4, 4, 4, 4, 4, 2])
+
+    def test_a_single_piece_that_does_not_fit_fails_its_batch(self):
+        import torch
+        runner = self.runner(fits=0)
+        with self.assertRaises(torch.cuda.OutOfMemoryError):
+            runner([1, 2])
+        self.assertEqual(self.sizes_reported, [1])
 
 
 class SharedBatchesTest(unittest.TestCase):

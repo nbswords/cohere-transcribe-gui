@@ -32,6 +32,9 @@ class FakeTranscriber:
     device = SimpleNamespace(type="cpu")
     dtype = "torch.float32"
 
+    def is_short_of_graphics_memory(self):
+        return False
+
     def transcribe_files(self, paths, request, events):
         for index, path in enumerate(paths):
             events.file_started(index, path)

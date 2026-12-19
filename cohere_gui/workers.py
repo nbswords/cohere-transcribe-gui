@@ -38,6 +38,7 @@ class TranscribeWorker(QThread):
     progress = Signal(float, str, float)  # batch fraction 0..1, Stage value, seconds left (-1: not known yet)
     file_done = Signal(object)  # Transcript
     file_failed = Signal(str, str)  # path, error
+    memory_ran_short = Signal(int)  # pieces per batch from now on
     batch_done = Signal()
     batch_cancelled = Signal()
 
@@ -85,6 +86,9 @@ class _SignalEvents:
     def file_failed(self, index: int, path: str, error: Exception) -> None:
         self._emit_progress(self.progress.finish_file(index), Stage.TRANSCRIBING)
         self.worker.file_failed.emit(path, f"{type(error).__name__}: {error}")
+
+    def memory_ran_short(self, pieces_per_batch: int) -> None:
+        self.worker.memory_ran_short.emit(pieces_per_batch)
 
     def cancel_requested(self) -> bool:
         return self.worker.cancel_was_requested

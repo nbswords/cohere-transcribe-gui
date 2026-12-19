@@ -9,6 +9,7 @@ import torch
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
 from .languages import SUPPORTED_LANGUAGES
+from .memory_fitting import MemoryFittingBatches
 from .model_files import local_model_dir
 from .progress import Stage, TranscriptionEvents
 from .request import TranscriptionRequest
@@ -23,6 +24,10 @@ from .word_grouping import LineStyle, group_words_into_lines
 # 10-minute files 16 pieces ran 12-24% faster than 8, and PyTorch's peak with the
 # 2B model rose from 5.1 to 5.8 GiB, which still fits an 8 GB GPU.
 PIECES_PER_BATCH = 16
+
+# Measured on 10-minute files: a full batch needs 1.7 GiB beyond the 2B model's weights (nano: 1.5 GiB).
+# With less free, batches are halved until they fit, or Windows lends system memory and everything slows.
+MEMORY_FOR_A_FULL_BATCH_GIB = 2.0
 
 TORCH_DTYPES = {"float16": torch.float16, "bfloat16": torch.bfloat16, "float32": torch.float32}
 # The checkpoint ships in bfloat16. float16 is a little steadier across batch shapes but was
@@ -49,8 +54,20 @@ class CohereTranscriber:
 
     def transcribe_files(self, paths: List[str], request: TranscriptionRequest, events: TranscriptionEvents) -> None:
         """Transcribe every file, reporting each result through `events`; raises Cancelled when asked to stop."""
-        run_batch = partial(self._transcribe_batch_and_release, request=request)
+        run_batch = MemoryFittingBatches(partial(self._transcribe_batch_and_release, request=request),
+                                         PIECES_PER_BATCH, self._release_cached_memory, events.memory_ran_short)
         SharedBatches(run_batch, request, events, PIECES_PER_BATCH).run(paths)
+
+    def free_graphics_memory_gib(self) -> Optional[float]:
+        """Graphics memory still free, or None when running on the CPU."""
+        if self.device.type != "cuda":
+            return None
+        free_bytes, _ = torch.cuda.mem_get_info(self.device)
+        return free_bytes / 2**30
+
+    def is_short_of_graphics_memory(self) -> bool:
+        free = self.free_graphics_memory_gib()
+        return free is not None and free < MEMORY_FOR_A_FULL_BATCH_GIB
 
     def transcribe(self, path: str, request: TranscriptionRequest) -> Transcript:
         """One file, with any failure raised."""
@@ -61,12 +78,15 @@ class CohereTranscriber:
     def _transcribe_batch_and_release(self, pieces: List[AudioPiece],
                                       request: TranscriptionRequest) -> List[PieceTranscript]:
         transcripts = self._transcribe_batch(pieces, request)
-        if self.device.type == "cuda":
-            # Every batch has its own shape, so PyTorch's cache fills with blocks it cannot
-            # reuse: over 300 clips it held 11 GiB for 5.5 GiB of real use, which spills into
-            # system RAM on Windows. Releasing it after each batch cost no measurable time.
-            torch.cuda.empty_cache()
+        # Every batch has its own shape, so PyTorch's cache fills with blocks it cannot
+        # reuse: over 300 clips it held 11 GiB for 5.5 GiB of real use, which spills into
+        # system RAM on Windows. Releasing it after each batch cost no measurable time.
+        self._release_cached_memory()
         return transcripts
+
+    def _release_cached_memory(self) -> None:
+        if self.device.type == "cuda":
+            torch.cuda.empty_cache()
 
     @torch.inference_mode()
     def _transcribe_batch(self, pieces: List[AudioPiece], request: TranscriptionRequest) -> List[PieceTranscript]:
@@ -125,6 +145,9 @@ class _OneFileResult:
 
     def file_failed(self, index: int, path: str, error: Exception) -> None:
         self._error = error
+
+    def memory_ran_short(self, pieces_per_batch: int) -> None:
+        pass
 
     def cancel_requested(self) -> bool:
         return False

@@ -80,6 +80,12 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "en": "Loaded: {model} ({device}, {precision})",
     },
     "model.loaded": {"zh_TW": "模型已載入", "zh_CN": "模型已加载", "en": "Model loaded"},
+    "model.memory_short": {
+        "zh_TW": "顯示卡只剩 {free} GB 可用記憶體，轉錄可能會變慢。可以關閉其他用到顯示卡的程式（例如遊戲），或改用 nano 模型。",
+        "zh_CN": "显卡只剩 {free} GB 可用显存，转录可能会变慢。可以关闭其他占用显卡的程序（例如游戏），或改用 nano 模型。",
+        "en": "Only {free} GB of graphics memory is free, so transcription may be slow. Close other programs that "
+              "use the graphics card, such as games, or use the nano model.",
+    },
     "model.load_failed": {"zh_TW": "模型載入失敗", "zh_CN": "模型加载失败", "en": "Could not load the model"},
     "model.not_cohere": {
         "zh_TW": "這個資料夾不是 Cohere Transcribe 模型。",
@@ -153,6 +159,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "zh_TW": "失敗：{name}：{error}",
         "zh_CN": "失败：{name}：{error}",
         "en": "Failed: {name}: {error}",
+    },
+    "transcribe.memory_ran_short": {
+        "zh_TW": "顯示卡記憶體不足，改成一次處理 {count} 段，速度會變慢。",
+        "zh_CN": "显存不足，改成一次处理 {count} 段，速度会变慢。",
+        "en": "Graphics memory ran out; now transcribing {count} pieces at a time, which is slower.",
     },
     "transcribe.finished": {"zh_TW": "轉錄完成", "zh_CN": "转录完成", "en": "Transcription finished"},
     "transcribe.finished_detail": {

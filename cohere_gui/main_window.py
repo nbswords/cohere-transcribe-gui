@@ -109,6 +109,8 @@ class MainWindow(FluentWindow):
                                        device=transcriber.device.type.upper(),
                                        precision=str(transcriber.dtype).replace("torch.", "")))
         self._notify_success(tr("model.loaded"))
+        if transcriber.is_short_of_graphics_memory():
+            self._notify_warning(tr("model.memory_short", free=f"{transcriber.free_graphics_memory_gib():.1f}"))
         if self.pending_batch is not None:
             batch, self.pending_batch = self.pending_batch, None
             self._run_worker(batch)
@@ -163,6 +165,8 @@ class MainWindow(FluentWindow):
         worker.progress.connect(self.transcribe_page.show_progress)
         worker.file_done.connect(self._on_file_done)
         worker.file_failed.connect(self._on_file_failed)
+        worker.memory_ran_short.connect(lambda count: self.transcribe_page.add_log_line(
+            tr("transcribe.memory_ran_short", count=count)))
         worker.batch_done.connect(self._on_batch_done)
         worker.batch_cancelled.connect(self._on_batch_cancelled)
         worker.finished.connect(worker.deleteLater)
@@ -261,6 +265,10 @@ class MainWindow(FluentWindow):
 
     def _notify_success(self, content: str, title: str = "") -> None:
         InfoBar.success(title, content, duration=4000, position=InfoBarPosition.TOP_RIGHT, parent=self)
+
+    def _notify_warning(self, content: str) -> None:
+        InfoBar.warning("", content, duration=10000, position=InfoBarPosition.TOP_RIGHT, parent=self,
+                        orient=Qt.Orientation.Vertical)
 
     def _notify_error(self, content: str, title: str = "") -> None:
         InfoBar.error(title or tr("common.error"), content, duration=-1, position=InfoBarPosition.TOP_RIGHT,
