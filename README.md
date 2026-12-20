@@ -70,7 +70,7 @@ Translation runs on your computer with [Ollama](https://ollama.com), a free prog
 
 To translate subtitles you already have, press **Open subtitles…** on **Results & export** (or drag SRT, VTT, ASS or LRC files onto the window), then follow steps 3 and 4. The export is saved as a new file, such as `movie (2).srt`, so the opened file is kept as it was.
 
-Any model Ollama has installed can be chosen. Gemma 4 E4B is recommended because it translated Japanese into Traditional Chinese best of the small models tested ([how it was measured](benchmarks/translation.md)). Small models still make mistakes, especially with names, so check the translation before you share it.
+Any model Ollama has installed can be chosen. Gemma 4 E4B is recommended because it translated best of the small models tested, for every target language measured (11 of 12 language pairs) ([how it was measured](benchmarks/translation.md)). Small models still make mistakes, especially with names, so check the translation before you share it.
 
 ## Troubleshooting
 
