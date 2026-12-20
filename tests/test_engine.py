@@ -16,7 +16,7 @@ from cohere_asr.model_ids import is_cohere_model
 from cohere_asr.script_language import guess_language_from_text
 from cohere_asr.runaway_repeats import MAX_REPEATS, trim_runaway_repeats
 from cohere_asr.speech_chunks import MAX_PIECE_SECONDS, AudioPiece, _pack_regions, split_at_quiet_middle, split_into_pieces
-from cohere_asr.subtitle_writers import (RENDERERS, SUBTITLE_FORMATS, WORD_TIMED_RENDERERS, ExportOptions,
+from cohere_asr.subtitle_writers import (RENDERERS, SUBTITLE_FORMATS, WORD_TIMED_RENDERERS, ExportOptions, SubtitleText,
                                          existing_targets, unique_base_paths, write_subtitles)
 from cohere_asr.timecode import split_time
 from cohere_asr.timed_words import words_from_alignment
@@ -238,6 +238,54 @@ class WordTimedWritersTest(unittest.TestCase):
     def test_other_formats_stay_line_timed(self):
         for subtitle_format in ("srt", "vtt", "txt", "smi"):
             self.assertIs(WORD_TIMED_RENDERERS[subtitle_format], RENDERERS[subtitle_format])
+
+
+class TranslatedExportTest(unittest.TestCase):
+    """A translated line exports as its original, its translation, or both on two lines."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        line = SubtitleLine(1.0, 2.5, "こんにちは", [word("こんにちは", 1.0, 2.5)], translation="你好")
+        untranslated = SubtitleLine(3.0, 4.0, "またね")
+        self.transcript = Transcript(os.path.join(self.folder.name, "talk.wav"), "ja", 5.0, [line, untranslated])
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def export(self, subtitle_format, text, renderers=RENDERERS):
+        options = ExportOptions([subtitle_format], renderers=renderers, text=text)
+        [path] = write_subtitles([self.transcript], options)
+        with open(path, encoding="utf-8") as exported:
+            return exported.read()
+
+    def test_both_puts_the_translation_under_the_original(self):
+        self.assertIn("00:00:01,000 --> 00:00:02,500\nこんにちは\n你好\n", self.export("srt", SubtitleText.BOTH))
+        self.assertIn("00:00:03,000 --> 00:00:04,000\nまたね\n", self.export("srt", SubtitleText.BOTH))
+        self.assertIn("こんにちは\n你好\n", self.export("vtt", SubtitleText.BOTH))
+        self.assertEqual(self.export("txt", SubtitleText.BOTH), "こんにちは\n你好\nまたね\n")
+        self.assertIn("こんにちは<br>你好", self.export("smi", SubtitleText.BOTH))
+
+    def test_both_in_lrc_repeats_the_time_for_the_translation(self):
+        self.assertIn("[00:01.00]こんにちは\n[00:01.00]你好\n[00:03.00]またね\n", self.export("lrc", SubtitleText.BOTH))
+        karaoke = self.export("lrc", SubtitleText.BOTH, WORD_TIMED_RENDERERS)
+        self.assertIn("[00:01.00]<00:01.00>こんにちは<00:02.50>\n[00:01.00]你好\n", karaoke)
+
+    def test_both_in_ass_adds_a_translation_line_and_keeps_the_karaoke_on_the_original(self):
+        ass = self.export("ass", SubtitleText.BOTH)
+        self.assertIn("Dialogue: 0,0:00:01.00,0:00:02.50,Translation,,0,0,0,,你好\n"
+                      "Dialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,こんにちは\n", ass)
+        karaoke = self.export("ass", SubtitleText.BOTH, WORD_TIMED_RENDERERS)
+        self.assertIn("Translation,,0,0,0,,你好\nDialogue: 0,0:00:00.40,0:00:02.50,Default,,0,0,0,,{\\k60}{\\kf150}こんにちは",
+                      karaoke)
+
+    def test_translation_only_shows_the_original_where_there_is_no_translation(self):
+        self.assertEqual(self.export("txt", SubtitleText.TRANSLATION), "你好\nまたね\n")
+        karaoke = self.export("lrc", SubtitleText.TRANSLATION, WORD_TIMED_RENDERERS)
+        self.assertIn("[00:01.00]<00:01.00>你<00:01.75>好<00:02.50>\n", karaoke)
+
+    def test_original_leaves_the_translation_out(self):
+        self.assertEqual(self.export("txt", SubtitleText.ORIGINAL), "こんにちは\nまたね\n")
+        self.assertNotIn("你好", self.export("ass", SubtitleText.ORIGINAL))
 
 
 class TimecodeTest(unittest.TestCase):

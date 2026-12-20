@@ -2,6 +2,7 @@
 """Background threads for the slow steps, so the window stays responsive."""
 
 import logging
+from functools import partial
 from typing import List
 
 from PySide6.QtCore import QThread, Signal
@@ -11,6 +12,8 @@ from cohere_asr.request import TranscriptionRequest
 from cohere_asr.shared_batches import Cancelled
 from cohere_asr.transcriber import CohereTranscriber, LoadOptions
 from cohere_asr.transcript import Transcript
+from subtitle_translation.line_translator import LineTranslator, TranslationStopped
+from subtitle_translation.ollama import OllamaClient, OllamaUnavailable
 
 from .progress_estimate import (STAGE_SHARES_WITH_VOICE_DETECTION, STAGE_SHARES_WITHOUT_VOICE_DETECTION,
                                 BatchProgress)
@@ -96,3 +99,54 @@ class _SignalEvents:
     def _emit_progress(self, fraction: float, stage: Stage) -> None:
         seconds_left = self.progress.seconds_left()
         self.worker.progress.emit(fraction, stage.value, -1.0 if seconds_left is None else seconds_left)
+
+
+class TranslateWorker(QThread):
+    progress = Signal(str, int, int)  # file path, lines done, lines in the file
+    file_done = Signal(object)  # Transcript, with its translations filled in
+    failed = Signal(str)
+    all_done = Signal(int)  # files translated
+    stopped = Signal()
+
+    def __init__(self, client: OllamaClient, model: str, target_language: str, transcripts: List[Transcript],
+                 parent=None):
+        super().__init__(parent)
+        self.client = client
+        self.model = model
+        self.target_language = target_language
+        self.transcripts = transcripts
+        self.stop_was_requested = False
+
+    def stop(self) -> None:
+        self.stop_was_requested = True
+
+    def run(self) -> None:
+        try:
+            for transcript in self.transcripts:
+                self._translate(transcript)
+                self.file_done.emit(transcript)
+            self.all_done.emit(len(self.transcripts))
+        except TranslationStopped:
+            self.stopped.emit()
+        except Exception as error:  # shown to the user; the thread must not die silently
+            log.exception("translation failed")
+            self.failed.emit(f"{type(error).__name__}: {error}")
+        finally:
+            self._release_model()
+
+    def _translate(self, transcript: Transcript) -> None:
+        # A line cleared in the table is deleted on export, so it is not sent to the model.
+        lines = [line for line in transcript.lines if line.text.strip()]
+        translator = LineTranslator(partial(self.client.chat, self.model), transcript.language, self.target_language)
+        translations = translator.translate(
+            [line.text for line in lines],
+            on_progress=lambda done: self.progress.emit(transcript.source_path, done, len(lines)),
+            should_stop=lambda: self.stop_was_requested)
+        for line, translation in zip(lines, translations):
+            line.translation = translation
+
+    def _release_model(self) -> None:
+        try:
+            self.client.release(self.model)
+        except OllamaUnavailable:  # nothing held, or Ollama already gone: no memory to give back
+            pass

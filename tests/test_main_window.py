@@ -2,9 +2,11 @@
 """The window's start / cancel / load lifecycle, driven offscreen with a fake model."""
 
 import os
+import re
 import tempfile
 import time
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -15,10 +17,11 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 import cohere_gui.model_session as model_session  # noqa: E402
 from cohere_asr.progress import Stage  # noqa: E402
 from cohere_asr.shared_batches import Cancelled  # noqa: E402
-from cohere_asr.subtitle_writers import WORD_TIMED_RENDERERS  # noqa: E402
+from cohere_asr.subtitle_writers import WORD_TIMED_RENDERERS, SubtitleText, write_subtitles  # noqa: E402
 from cohere_asr.transcript import SubtitleLine, Transcript  # noqa: E402
-from cohere_gui.i18n import set_language  # noqa: E402
+from cohere_gui.i18n import set_language, tr  # noqa: E402
 from cohere_gui.main_window import MainWindow  # noqa: E402
+from cohere_gui.results_page import TRANSLATION_COLUMN  # noqa: E402
 from cohere_gui.model_page import LOCAL_FOLDER_CHOICE  # noqa: E402
 from cohere_gui.settings import AppSettings  # noqa: E402
 from cohere_gui.widgets import select_by_data  # noqa: E402
@@ -35,6 +38,9 @@ class FakeTranscriber:
     def is_short_of_graphics_memory(self):
         return False
 
+    def free_graphics_memory_gib(self):
+        return None
+
     def transcribe_files(self, paths, request, events):
         for index, path in enumerate(paths):
             events.file_started(index, path)
@@ -43,6 +49,19 @@ class FakeTranscriber:
                 raise Cancelled()
             events.stage_progress(index, Stage.TRANSCRIBING, 1.0)
             events.file_done(index, Transcript(path, "en", 1.0, [SubtitleLine(0.0, 1.0, "hello")]))
+
+
+class FakeOllama:
+    """Stands in for the Ollama server: answers each numbered line with "譯" before it."""
+
+    def installed_models(self):
+        return ["qwen3.5:4b", "gemma4:e4b"]
+
+    def chat(self, model, prompt):
+        return "\n".join(f"{number}. 譯{text}" for number, text in re.findall(r"^(\d+)\. (.*)$", prompt, re.MULTILINE))
+
+    def release(self, model):
+        pass
 
 
 class FakeLoadWorker(QThread):
@@ -77,11 +96,13 @@ class WindowTestCase(unittest.TestCase):
         FakeLoadWorker.started_loads = 0
         self.folder = tempfile.TemporaryDirectory()
         self.window = MainWindow(AppSettings(), os.path.join(self.folder.name, "settings.json"))
+        self.window.results_page.translation.client = FakeOllama()  # never the real server
         self.window.transcribe_page.add_paths([os.path.join(self.folder.name, "talk.wav")])
 
     def tearDown(self):
         # Closing with work still running ends the process, so let the fakes finish first.
-        wait_until(lambda: not self.window.model.is_loading() and self.window.transcribe_worker is None)
+        wait_until(lambda: not self.window.model.is_loading() and self.window.transcribe_worker is None
+                   and self.window.translate_worker is None)
         self.window.close()
         model_session.ModelLoadWorker = self.real_worker
         set_language("en")
@@ -191,6 +212,22 @@ class ResultsEditTest(WindowTestCase):
         self.window.results_page.table.item(0, 0).setText("0:00:09.000")
         self.assertEqual(line.start, 1.0)
         self.assertEqual(self.window.results_page.table.item(0, 0).text(), "0:00:01.000")
+
+    def test_translating_fills_the_translation_column_and_exports_two_lines(self):
+        self.press_start()
+        self.assertTrue(wait_until(lambda: not self.window.transcribe_page.running and self.window.results_page.transcripts))
+        results = self.window.results_page
+        results.translation.refresh_models()
+        self.assertEqual(results.translation.model.itemText(0), tr("translate.recommended", name="gemma4:e4b"))
+        results.translation.current_button.click()
+        self.assertTrue(wait_until(lambda: self.window.translate_worker is None))
+        self.assertFalse(results.table.isColumnHidden(TRANSLATION_COLUMN))
+        self.assertEqual(results.table.item(0, TRANSLATION_COLUMN).text(), "譯hello")
+        select_by_data(results.subtitle_text, SubtitleText.BOTH.value)
+        options = replace(results.export_options(), formats=["txt"], output_dir=self.folder.name, encoding="utf-8")
+        [path] = write_subtitles(results.all_transcripts(), options)
+        with open(path, encoding="utf-8") as exported:
+            self.assertEqual(exported.read(), "hello\n譯hello\n")
 
     def test_the_word_timing_switch_exports_word_timed_files(self):
         self.window.results_page.word_timing.setChecked(True)

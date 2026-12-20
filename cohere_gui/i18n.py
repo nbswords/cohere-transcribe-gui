@@ -226,6 +226,75 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "zh_CN": "ASS 逐字变色（PotPlayer 等播放器），LRC 每个字标上时间（foobar2000 等音乐播放器）。",
         "en": "ASS colours each word as it is sung (PotPlayer and other players); LRC times each word (foobar2000 and other music players).",
     },
+    "results.col.translation": {"zh_TW": "譯文", "zh_CN": "译文", "en": "Translation"},
+    "results.subtitle_text": {"zh_TW": "字幕內容", "zh_CN": "字幕内容", "en": "Subtitle text"},
+    "results.subtitle_text.original": {"zh_TW": "原文", "zh_CN": "原文", "en": "Original"},
+    "results.subtitle_text.translation": {"zh_TW": "譯文", "zh_CN": "译文", "en": "Translation"},
+    "results.subtitle_text.both": {
+        "zh_TW": "原文＋譯文（兩行）",
+        "zh_CN": "原文＋译文（两行）",
+        "en": "Original + translation (two lines)",
+    },
+    "results.subtitle_text.hint": {
+        "zh_TW": "兩行時，每段字幕上面是原文、下面是譯文。還沒翻譯的行只顯示原文。",
+        "zh_CN": "两行时，每段字幕上面是原文、下面是译文。还没翻译的行只显示原文。",
+        "en": "With two lines, each subtitle shows the original above its translation. "
+              "Lines not yet translated show the original only.",
+    },
+
+    # translation
+    "translate.target": {"zh_TW": "翻譯成", "zh_CN": "翻译成", "en": "Translate into"},
+    "translate.model": {"zh_TW": "翻譯模型", "zh_CN": "翻译模型", "en": "Translation model"},
+    "translate.model.hint": {
+        "zh_TW": "由 Ollama 在這台電腦上執行，可以選任何已安裝的模型。",
+        "zh_CN": "由 Ollama 在这台电脑上运行，可以选任何已安装的模型。",
+        "en": "Runs on this computer through Ollama; any installed model can be used.",
+    },
+    "translate.recommended": {"zh_TW": "{name}（推薦）", "zh_CN": "{name}（推荐）", "en": "{name} (recommended)"},
+    "translate.refresh": {"zh_TW": "重新整理", "zh_CN": "刷新", "en": "Refresh"},
+    "translate.no_ollama": {
+        "zh_TW": "找不到 Ollama。請先安裝並啟動 Ollama（ollama.com），再按「重新整理」。",
+        "zh_CN": "找不到 Ollama。请先安装并启动 Ollama（ollama.com），再按“刷新”。",
+        "en": "Ollama was not found. Install and start Ollama (ollama.com), then press Refresh.",
+    },
+    "translate.recommended_missing": {
+        "zh_TW": "推薦的模型 {model} 還沒安裝。可以在終端機執行：ollama pull {model}",
+        "zh_CN": "推荐的模型 {model} 还没安装。可以在终端运行：ollama pull {model}",
+        "en": "The recommended model {model} is not installed. To install it, run: ollama pull {model}",
+    },
+    "translate.current": {"zh_TW": "翻譯此檔案", "zh_CN": "翻译此文件", "en": "Translate this file"},
+    "translate.all": {"zh_TW": "翻譯全部", "zh_CN": "翻译全部", "en": "Translate all"},
+    "translate.stop": {"zh_TW": "停止翻譯", "zh_CN": "停止翻译", "en": "Stop translating"},
+    "translate.progress": {
+        "zh_TW": "翻譯中：{name}（{done}/{total} 行）",
+        "zh_CN": "翻译中：{name}（{done}/{total} 行）",
+        "en": "Translating {name} ({done} of {total} lines)",
+    },
+    "translate.no_model": {"zh_TW": "請先選擇翻譯模型。", "zh_CN": "请先选择翻译模型。", "en": "Choose a translation model first."},
+    "translate.busy": {
+        "zh_TW": "轉錄進行中，完成後才能翻譯。",
+        "zh_CN": "转录进行中，完成后才能翻译。",
+        "en": "Transcription is running; translate when it has finished.",
+    },
+    "translate.running": {
+        "zh_TW": "翻譯進行中，完成或停止後才能轉錄。",
+        "zh_CN": "翻译进行中，完成或停止后才能转录。",
+        "en": "Translation is running; transcribe when it has finished or been stopped.",
+    },
+    "translate.freed_memory": {
+        "zh_TW": "顯示卡記憶體不夠同時放兩個模型，已先卸載轉錄模型；下次轉錄時會自動重新載入。",
+        "zh_CN": "显存不够同时放两个模型，已先卸载转录模型；下次转录时会自动重新加载。",
+        "en": "The graphics card cannot hold both models, so the transcription model was unloaded; "
+              "it loads again on the next transcription.",
+    },
+    "translate.finished": {"zh_TW": "翻譯完成", "zh_CN": "翻译完成", "en": "Translation finished"},
+    "translate.finished_detail": {
+        "zh_TW": "已翻譯 {count} 個檔案。匯出前可以在「字幕內容」選擇原文、譯文或兩行。",
+        "zh_CN": "已翻译 {count} 个文件。导出前可以在“字幕内容”选择原文、译文或两行。",
+        "en": "Translated {count} files. Before exporting, choose original, translation or both under Subtitle text.",
+    },
+    "translate.stopped": {"zh_TW": "已停止翻譯", "zh_CN": "已停止翻译", "en": "Translation stopped"},
+    "translate.failed": {"zh_TW": "翻譯失敗", "zh_CN": "翻译失败", "en": "Translation failed"},
     "results.export_current": {"zh_TW": "匯出目前檔案", "zh_CN": "导出当前文件", "en": "Export this file"},
     "results.export_all": {"zh_TW": "匯出全部", "zh_CN": "导出全部", "en": "Export all"},
     "results.no_format": {"zh_TW": "請至少勾選一種格式。", "zh_CN": "请至少勾选一种格式。", "en": "Pick at least one format."},

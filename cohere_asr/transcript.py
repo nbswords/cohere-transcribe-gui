@@ -27,6 +27,7 @@ class SubtitleLine:
     end: float
     text: str
     words: List[TimedWord] = field(default_factory=list)
+    translation: str = ""  # empty until the line is translated
 
 
 @dataclass

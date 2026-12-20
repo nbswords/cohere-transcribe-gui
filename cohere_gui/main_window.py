@@ -14,6 +14,7 @@ from cohere_asr.subtitle_writers import existing_targets, write_subtitles
 from cohere_asr.transcriber import CohereTranscriber, LoadOptions
 from cohere_asr.request import TranscriptionRequest
 from cohere_asr.transcript import Transcript
+from subtitle_translation.recommendation import MEMORY_FOR_TRANSLATION_GIB
 
 from .app_icon import app_icon
 from .i18n import tr
@@ -24,7 +25,7 @@ from .settings import AppSettings, save_settings
 from .settings_page import SettingsPage
 from .time_text import format_duration
 from .transcribe_page import TranscribePage
-from .workers import TranscribeWorker
+from .workers import TranscribeWorker, TranslateWorker
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class MainWindow(FluentWindow):
         self.settings_file = settings_file
         self.model = ModelSession(self)
         self.transcribe_worker: Optional[TranscribeWorker] = None
+        self.translate_worker: Optional[TranslateWorker] = None
         self.pending_batch: Optional[PendingBatch] = None  # Start was pressed before the model was loaded
         self.finished_count = 0
         self.failed_count = 0
@@ -78,6 +80,10 @@ class MainWindow(FluentWindow):
         self.transcribe_page.start_requested.connect(self.start_transcription)
         self.transcribe_page.cancel_requested.connect(self.cancel_transcription)
         self.results_page.export_requested.connect(self.export)
+        translation = self.results_page.translation
+        translation.translate_current.connect(lambda: self.translate(self.results_page.selected_transcripts()))
+        translation.translate_all.connect(lambda: self.translate(self.results_page.all_transcripts()))
+        translation.stop.connect(self.stop_translation)
         self.results_page.invalid_time.connect(lambda text: self._notify_error(tr("results.bad_time", value=text)))
 
     # --- model ------------------------------------------------------------------------------------
@@ -131,6 +137,9 @@ class MainWindow(FluentWindow):
         paths = self.transcribe_page.paths()
         if not paths:
             self._notify_error(tr("transcribe.no_files"))
+            return
+        if self.translate_worker is not None:  # both models on one graphics card would fight for its memory
+            self._notify_error(tr("translate.running"))
             return
         # The files and options are fixed now, so edits made while the model loads do not change this batch.
         batch = PendingBatch(paths, self.transcribe_page.request())
@@ -208,6 +217,48 @@ class MainWindow(FluentWindow):
     def _show_batch_cancelled(self) -> None:
         self.transcribe_page.show_current_file(tr("transcribe.cancelled"))
 
+    # --- translation ------------------------------------------------------------------------------
+
+    def translate(self, transcripts: List[Transcript]) -> None:
+        panel = self.results_page.translation
+        if not transcripts or self.translate_worker is not None:
+            return
+        if self.transcribe_worker is not None or self.model.is_loading():
+            self._notify_error(tr("translate.busy"))
+            return
+        if not panel.chosen_model():
+            self._notify_error(tr("translate.no_model"))
+            return
+        self._make_room_for_translation()
+        worker = TranslateWorker(panel.client, panel.chosen_model(), panel.chosen_target(), transcripts, self)
+        worker.progress.connect(lambda path, done, total: panel.show_progress(os.path.basename(path), done, total))
+        worker.file_done.connect(self.results_page.show_translated)
+        worker.all_done.connect(lambda count: self._notify_success(tr("translate.finished_detail", count=count),
+                                                                   title=tr("translate.finished")))
+        worker.stopped.connect(lambda: self._notify_success("", title=tr("translate.stopped")))
+        worker.failed.connect(lambda error: self._notify_error(error, title=tr("translate.failed")))
+        worker.finished.connect(self._end_translation)
+        worker.finished.connect(worker.deleteLater)
+        self.translate_worker = worker
+        panel.show_running()
+        worker.start()
+
+    def stop_translation(self) -> None:
+        if self.translate_worker is not None:
+            self.translate_worker.stop()
+
+    def _make_room_for_translation(self) -> None:
+        """Unload the transcription model when the graphics card cannot also hold the translation model."""
+        transcriber = self.model.transcriber
+        free = transcriber.free_graphics_memory_gib() if transcriber else None
+        if free is not None and free < MEMORY_FOR_TRANSLATION_GIB:
+            self.unload_model()
+            self._notify_warning(tr("translate.freed_memory"))
+
+    def _end_translation(self) -> None:
+        self.translate_worker = None
+        self.results_page.translation.show_idle()
+
     # --- export -----------------------------------------------------------------------------------
 
     def export(self, transcripts: List[Transcript]) -> None:
@@ -251,9 +302,9 @@ class MainWindow(FluentWindow):
         for page in self.pages:
             page.store_settings(self.settings)
         save_settings(self.settings, self.settings_file)
-        if self.transcribe_worker is not None or self.model.is_loading():
+        if self.transcribe_worker is not None or self.translate_worker is not None or self.model.is_loading():
             # A model download cannot be interrupted, and a batch on the CPU can take minutes to
-            # reach a point where it stops, so waiting would leave a frozen window. Nothing is lost
+            # reach a point where it stops (a translation batch, minutes), so waiting would leave a frozen window. Nothing is lost
             # by ending now: settings are saved, and an interrupted download resumes next time.
             self.end_process_now()
         super().closeEvent(event)

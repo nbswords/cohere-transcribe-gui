@@ -10,28 +10,44 @@ from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QTabl
 from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, PrimaryPushButton, PushButton, SwitchButton,
                             TableWidget)
 
-from cohere_asr.subtitle_writers import RENDERERS, SUBTITLE_FORMATS, WORD_TIMED_RENDERERS, ExportOptions
+from cohere_asr.subtitle_writers import RENDERERS, SUBTITLE_FORMATS, WORD_TIMED_RENDERERS, ExportOptions, SubtitleText
 from cohere_asr.transcript import SubtitleLine, Transcript
+from subtitle_translation.ollama import OllamaClient
 
 from .i18n import tr
 from .settings import AppSettings
 from .time_text import format_time, parse_time
+from .translation_panel import TranslationPanel
 from .widgets import FolderPicker, Page, option_row, select_by_data
 
 ENCODING_LABELS = {"utf-8": "results.encoding.utf8", "utf-8-sig": "results.encoding.utf8_bom"}
-START_COLUMN, END_COLUMN, TEXT_COLUMN = range(3)
+SUBTITLE_TEXT_LABELS = {
+    SubtitleText.ORIGINAL: "results.subtitle_text.original",
+    SubtitleText.TRANSLATION: "results.subtitle_text.translation",
+    SubtitleText.BOTH: "results.subtitle_text.both",
+}
+START_COLUMN, END_COLUMN, TEXT_COLUMN, TRANSLATION_COLUMN = range(4)
 
 
 class ResultsPage(Page):
     export_requested = Signal(list)  # the Transcripts to export
     invalid_time = Signal(str)  # the text that was not a time
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, translation_client: OllamaClient = OllamaClient()):
         super().__init__("resultsPage", tr("results.title"), parent)
         self.transcripts: Dict[str, Transcript] = {}
+        self.models_listed = False
         self._build_editor_card()
+        self.translation = TranslationPanel(translation_client)
+        self.add_card().addWidget(self.translation)
         self._build_export_card()
         self._show_selected()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not self.models_listed:  # asked once when first needed, not at start-up
+            self.models_listed = True
+            self.translation.refresh_models()
 
     # --- building ---------------------------------------------------------------------------------
 
@@ -45,9 +61,11 @@ class ResultsPage(Page):
         self.empty_label = BodyLabel(tr("results.empty"))
         rows.addWidget(self.empty_label)
         self.table = TableWidget()
-        self.table.setColumnCount(3)
-        self.table.setHorizontalHeaderLabels([tr("results.col.start"), tr("results.col.end"), tr("results.col.text")])
-        self.table.horizontalHeader().setSectionResizeMode(TEXT_COLUMN, QHeaderView.ResizeMode.Stretch)
+        self.table.setColumnCount(4)
+        self.table.setHorizontalHeaderLabels([tr("results.col.start"), tr("results.col.end"), tr("results.col.text"),
+                                              tr("results.col.translation")])
+        for column in (TEXT_COLUMN, TRANSLATION_COLUMN):
+            self.table.horizontalHeader().setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked)
         self.table.setMinimumHeight(320)
@@ -69,6 +87,11 @@ class ResultsPage(Page):
         self.word_timing.setOnText(tr("common.on"))
         self.word_timing.setOffText(tr("common.off"))
         rows.addWidget(option_row(tr("results.word_timing"), self.word_timing, tr("results.word_timing.hint")))
+
+        self.subtitle_text = ComboBox()
+        for choice, label_key in SUBTITLE_TEXT_LABELS.items():
+            self.subtitle_text.addItem(tr(label_key), userData=choice.value)
+        rows.addWidget(option_row(tr("results.subtitle_text"), self.subtitle_text, tr("results.subtitle_text.hint")))
 
         self.output_dir = FolderPicker(tr("results.output_dir.placeholder"))
         rows.addWidget(option_row(tr("results.output_dir"), self.output_dir))
@@ -117,7 +140,14 @@ class ResultsPage(Page):
     def export_options(self) -> ExportOptions:
         renderers = WORD_TIMED_RENDERERS if self.word_timing.isChecked() else RENDERERS
         return ExportOptions(self.selected_formats(), self.output_dir.folder() or None, self.encoding.currentData(),
-                             renderers)
+                             renderers, SubtitleText(self.subtitle_text.currentData()))
+
+    def selected_transcripts(self) -> List[Transcript]:
+        return [self.transcripts[path] for path in self._selected_paths()]
+
+    def show_translated(self, transcript: Transcript) -> None:
+        if self.file_choice.currentData() == transcript.source_path:
+            self._show_selected()
 
     def _selected_paths(self) -> List[str]:
         path = self.file_choice.currentData()
@@ -145,6 +175,8 @@ class ResultsPage(Page):
             self.table.setItem(row, START_COLUMN, QTableWidgetItem(format_time(line.start)))
             self.table.setItem(row, END_COLUMN, QTableWidgetItem(format_time(line.end)))
             self.table.setItem(row, TEXT_COLUMN, QTableWidgetItem(line.text))
+            self.table.setItem(row, TRANSLATION_COLUMN, QTableWidgetItem(line.translation))
+        self.table.setColumnHidden(TRANSLATION_COLUMN, not any(line.translation for line in lines))
         self.table.blockSignals(False)
         self.table.resizeColumnToContents(START_COLUMN)
         self.table.resizeColumnToContents(END_COLUMN)
@@ -154,6 +186,9 @@ class ResultsPage(Page):
         line = self._shown_lines()[item.row()]
         if item.column() == TEXT_COLUMN:
             line.text = item.text().strip()
+            return
+        if item.column() == TRANSLATION_COLUMN:
+            line.translation = item.text().strip()
             return
         attribute = "start" if item.column() == START_COLUMN else "end"
         try:
@@ -172,12 +207,16 @@ class ResultsPage(Page):
         self.output_dir.set_folder(settings.output_dir)
         select_by_data(self.encoding, settings.encoding)
         self.word_timing.setChecked(settings.word_timing)
+        select_by_data(self.subtitle_text, settings.subtitle_text)
+        self.translation.apply_settings(settings)
 
     def store_settings(self, settings: AppSettings) -> None:
         settings.export_formats = self.selected_formats()
         settings.output_dir = self.output_dir.folder()
         settings.encoding = self.encoding.currentData()
         settings.word_timing = self.word_timing.isChecked()
+        settings.subtitle_text = self.subtitle_text.currentData()
+        self.translation.store_settings(settings)
 
 
 def _checked_time(line: SubtitleLine, attribute: str, text: str) -> float:

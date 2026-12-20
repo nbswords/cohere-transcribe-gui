@@ -1,15 +1,23 @@
 # coding:utf-8
-"""Render subtitle lines as SRT, VTT, TXT, LRC, ASS or SMI files; ASS and LRC can also time every word."""
+"""Render subtitle lines as SRT, VTT, TXT, LRC, ASS or SMI files; ASS and LRC can also time every word.
+Each line can show its original text, its translation, or both on two lines."""
 
 import os
 import re
 import tempfile
 from dataclasses import dataclass, field, replace
+from enum import Enum
 from html import escape
 from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
 from .timecode import split_time
 from .transcript import SubtitleLine, Transcript
+
+
+class SubtitleText(Enum):
+    ORIGINAL = "original"
+    TRANSLATION = "translation"  # a line not yet translated keeps its original text
+    BOTH = "both"  # the original, with its translation as a second line
 
 
 @dataclass(frozen=True)
@@ -18,6 +26,7 @@ class ExportOptions:
     output_dir: Optional[str] = None  # None: next to each source file
     encoding: str = "utf-8"
     renderers: Mapping[str, "Renderer"] = field(default_factory=lambda: RENDERERS)  # or WORD_TIMED_RENDERERS
+    text: SubtitleText = SubtitleText.ORIGINAL
 
 
 def write_subtitles(transcripts: List[Transcript], options: ExportOptions,
@@ -27,7 +36,8 @@ def write_subtitles(transcripts: List[Transcript], options: ExportOptions,
     written = []
     for transcript, path, subtitle_format in _planned_files(transcripts, options, named_among or transcripts):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        _replace_file(path, options.renderers[subtitle_format](_without_empty_lines(transcript)), options.encoding)
+        shown = _with_text(_without_empty_lines(transcript), options.text)
+        _replace_file(path, options.renderers[subtitle_format](shown), options.encoding)
         written.append(path)
     return written
 
@@ -52,6 +62,29 @@ def _without_empty_lines(transcript: Transcript) -> Transcript:
     # Clearing a line's text in the results table is how a user deletes it.
     kept = [line for line in transcript.lines if line.text.strip()]
     return replace(transcript, lines=kept)
+
+
+def _with_text(transcript: Transcript, text: SubtitleText) -> Transcript:
+    """The lines as the renderers should show them: a translation left on a line is shown as its second line."""
+    return replace(transcript, lines=[TEXT_CHOICES[text](line) for line in transcript.lines])
+
+
+def _original_only(line: SubtitleLine) -> SubtitleLine:
+    return replace(line, translation="")
+
+
+def _translation_only(line: SubtitleLine) -> SubtitleLine:
+    if not line.translation:
+        return line
+    # The words time the original text, so a karaoke translation is spread evenly over the line instead.
+    return replace(line, text=line.translation, words=[], translation="")
+
+
+TEXT_CHOICES: Dict[SubtitleText, Callable[[SubtitleLine], SubtitleLine]] = {
+    SubtitleText.ORIGINAL: _original_only,
+    SubtitleText.TRANSLATION: _translation_only,
+    SubtitleText.BOTH: lambda line: line,
+}
 
 
 def _replace_file(path: str, text: str, encoding: str) -> None:
@@ -84,7 +117,7 @@ def unique_base_paths(source_paths: List[str], output_dir: Optional[str]) -> Lis
 
 def to_srt(transcript: Transcript) -> str:
     return "\n".join(
-        f"{index}\n{_clock(line.start, ',')} --> {_clock(line.end, ',')}\n{line.text}\n"
+        f"{index}\n{_clock(line.start, ',')} --> {_clock(line.end, ',')}\n{_both_lines(line)}\n"
         for index, line in enumerate(transcript.lines, start=1)
     )
 
@@ -92,32 +125,34 @@ def to_srt(transcript: Transcript) -> str:
 def to_vtt(transcript: Transcript) -> str:
     cues = "\n".join(
         # WebVTT reads <...> as markup and & as an entity, so typed text is escaped to show as written.
-        f"{_clock(line.start, '.')} --> {_clock(line.end, '.')}\n{escape(line.text, quote=False)}\n"
+        f"{_clock(line.start, '.')} --> {_clock(line.end, '.')}\n{escape(_both_lines(line), quote=False)}\n"
         for line in transcript.lines
     )
     return f"WEBVTT\nLanguage: {transcript.language}\n\n{cues}"
 
 
 def to_txt(transcript: Transcript) -> str:
-    return "".join(f"{line.text}\n" for line in transcript.lines)
+    return "".join(f"{_both_lines(line)}\n" for line in transcript.lines)
 
 
 def to_lrc(transcript: Transcript) -> str:
-    return _lrc_header(transcript) + "".join(f"[{_lrc_clock(line.start)}]{line.text}\n" for line in transcript.lines)
+    return _lrc_header(transcript) + "".join(
+        f"[{_lrc_clock(line.start)}]{line.text}\n{_lrc_translation(line)}" for line in transcript.lines)
 
 
 def to_word_timed_lrc(transcript: Transcript) -> str:
     """Enhanced LRC, as music players such as foobar2000 read it: a time before every word, and one at the end."""
     return _lrc_header(transcript) + "".join(
         f"[{_lrc_clock(line.start)}]" + "".join(f"<{_lrc_clock(start)}>{text}" for text, start in _timed_pieces(line))
-        + f"<{_lrc_clock(line.end)}>\n"
+        + f"<{_lrc_clock(line.end)}>\n{_lrc_translation(line)}"
         for line in transcript.lines
     )
 
 
 def to_ass(transcript: Transcript) -> str:
     events = "".join(
-        f"Dialogue: 0,{_ass_clock(line.start)},{_ass_clock(line.end)},Default,,0,0,0,,{_ass_text(line.text)}\n"
+        _ass_translation(line, line.start)
+        + f"Dialogue: 0,{_ass_clock(line.start)},{_ass_clock(line.end)},Default,,0,0,0,,{_ass_text(line.text)}\n"
         for line in transcript.lines
     )
     return ASS_HEADER.format(title=_title(transcript), sung_colour=TEXT_COLOUR) + events
@@ -128,7 +163,8 @@ def to_karaoke_ass(transcript: Transcript) -> str:
     events, shown_until = [], 0.0
     for line in transcript.lines:
         shown_from = min(line.start, max(line.start - KARAOKE_LEAD_IN_SECONDS, shown_until))
-        events.append(f"Dialogue: 0,{_ass_clock(shown_from)},{_ass_clock(line.end)},Default,,0,0,0,,"
+        events.append(_ass_translation(line, shown_from)
+                      + f"Dialogue: 0,{_ass_clock(shown_from)},{_ass_clock(line.end)},Default,,0,0,0,,"
                       f"{_karaoke_text(line, shown_from)}\n")
         shown_until = line.end
     return ASS_HEADER.format(title=_title(transcript), sung_colour=SUNG_COLOUR) + "".join(events)
@@ -167,6 +203,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Default,Arial,20,{sung_colour},&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,20,20,20,1
+Style: Translation,Arial,18,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,20,20,20,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -192,9 +229,30 @@ def _smi_cue(line: SubtitleLine, language: str) -> str:
     start_ms = round(line.start * 1000)
     end_ms = round(line.end * 1000)
     return (
-        f"<SYNC Start={start_ms}><P Class={language}CC>{escape(line.text)}\n"
+        f"<SYNC Start={start_ms}><P Class={language}CC>{escape(line.text)}{_smi_translation(line)}\n"
         f"<SYNC Start={end_ms}><P Class={language}CC>&nbsp;\n"
     )
+
+
+def _both_lines(line: SubtitleLine) -> str:
+    return f"{line.text}\n{line.translation}" if line.translation else line.text
+
+
+def _lrc_translation(line: SubtitleLine) -> str:
+    # Lyrics plugins (foobar2000's among them) show a second line with the same time as the line's translation.
+    return f"[{_lrc_clock(line.start)}]{line.translation}\n" if line.translation else ""
+
+
+def _ass_translation(line: SubtitleLine, shown_from: float) -> str:
+    # Written first, so players stack it at the bottom and the original line sits above it.
+    if not line.translation:
+        return ""
+    return (f"Dialogue: 0,{_ass_clock(shown_from)},{_ass_clock(line.end)},Translation,,0,0,0,,"
+            f"{_ass_text(line.translation)}\n")
+
+
+def _smi_translation(line: SubtitleLine) -> str:
+    return f"<br>{escape(line.translation)}" if line.translation else ""
 
 
 def _lrc_header(transcript: Transcript) -> str:

@@ -14,8 +14,11 @@ from PySide6.QtCore import QStandardPaths
 
 from cohere_asr.model_ids import COHERE_MODEL_NAMES
 from cohere_asr.request import TranscriptionRequest
+from cohere_asr.subtitle_writers import ExportOptions
 from cohere_asr.transcriber import DEFAULT_PRECISION
 from cohere_asr.voice_detection import VoiceDetection
+from subtitle_translation.languages import DEFAULT_TARGET
+from subtitle_translation.recommendation import RECOMMENDED_MODEL
 
 APP_FOLDER_NAME = "CohereTranscribeGUI"
 SETTINGS_FILE_NAME = "settings.json"
@@ -42,6 +45,10 @@ class AppSettings:
     output_dir: str = ""  # empty: next to each source file
     encoding: str = "utf-8"
     word_timing: bool = False
+    subtitle_text: str = ExportOptions([]).text.value
+
+    translation_target: str = DEFAULT_TARGET
+    translation_model: str = RECOMMENDED_MODEL
 
 
 def settings_path() -> str:
