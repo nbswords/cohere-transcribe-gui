@@ -25,6 +25,8 @@ class TranslationPanel(QWidget):
         super().__init__(parent)
         self.client = client
         self.saved_model = ""
+        self._has_transcripts = False
+        self._running = False
         rows = QVBoxLayout(self)
         rows.setContentsMargins(0, 0, 0, 0)
         rows.setSpacing(10)
@@ -102,8 +104,15 @@ class TranslationPanel(QWidget):
 
     # --- running ----------------------------------------------------------------------------------
 
+    def allow_starting(self, has_transcripts: bool) -> None:
+        """Translating needs a transcript, so the start buttons wait for one, as the export buttons do."""
+        self._has_transcripts = has_transcripts
+        if not self._running:
+            self._enable_starts()
+
     def show_running(self) -> None:
-        for widget in self._choices_and_starts():
+        self._running = True
+        for widget in self._choices() + self._starts():
             widget.setEnabled(False)
         for widget in self._run_controls():
             widget.show()
@@ -111,8 +120,10 @@ class TranslationPanel(QWidget):
         self.progress.setValue(0)
 
     def show_idle(self) -> None:
-        for widget in self._choices_and_starts():
+        self._running = False
+        for widget in self._choices():
             widget.setEnabled(True)
+        self._enable_starts()
         for widget in self._run_controls():
             widget.hide()
 
@@ -120,8 +131,15 @@ class TranslationPanel(QWidget):
         self.progress_text.setText(tr("translate.progress", name=name, done=done, total=total))
         self.progress.setValue(round(100 * done / total) if total else 100)
 
-    def _choices_and_starts(self) -> List[QWidget]:
-        return [self.current_button, self.all_button, self.target, self.model]
+    def _enable_starts(self) -> None:
+        for widget in self._starts():
+            widget.setEnabled(self._has_transcripts)
+
+    def _choices(self) -> List[QWidget]:
+        return [self.target, self.model]
+
+    def _starts(self) -> List[QWidget]:
+        return [self.current_button, self.all_button]
 
     def _run_controls(self) -> List[QWidget]:
         return [self.stop_button, self.progress_text, self.progress]

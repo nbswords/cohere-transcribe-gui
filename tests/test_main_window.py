@@ -213,6 +213,14 @@ class ResultsEditTest(WindowTestCase):
         self.assertEqual(line.start, 1.0)
         self.assertEqual(self.window.results_page.table.item(0, 0).text(), "0:00:01.000")
 
+    def test_translating_waits_for_a_transcript(self):
+        panel = self.window.results_page.translation
+        self.assertFalse(panel.current_button.isEnabled())
+        self.assertFalse(panel.all_button.isEnabled())
+        self.window.results_page.add_transcript(Transcript("talk.wav", "en", 1.0, [SubtitleLine(0.0, 1.0, "hi")]))
+        self.assertTrue(panel.current_button.isEnabled())
+        self.assertTrue(panel.all_button.isEnabled())
+
     def test_translating_fills_the_translation_column_and_exports_two_lines(self):
         self.press_start()
         self.assertTrue(wait_until(lambda: not self.window.transcribe_page.running and self.window.results_page.transcripts))

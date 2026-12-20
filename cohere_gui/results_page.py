@@ -165,6 +165,7 @@ class ResultsPage(Page):
         self.empty_label.setVisible(not has_result)
         self.export_current.setEnabled(has_result)
         self.export_all.setEnabled(has_result)
+        self.translation.allow_starting(has_result)
         if has_result:
             self._fill_table(self._shown_lines())
 
