@@ -127,7 +127,7 @@ If the window does not open on Linux and the error mentions "xcb", run `sudo apt
 <summary>For developers</summary>
 
 - Tests: `.venv\Scripts\python -m unittest discover tests` (Linux: `.venv/bin/python`). None needs the model or a GPU.
-- Build the Windows release: `.\packaging\build_exe.ps1 -Version 1.0.0`; it writes to `dist\`.
+- Build the Windows release: `.\packaging\build_exe.ps1 -Version 1.0.0`; it writes to `dist\v1.0.0\`.
 - Settings live in `%LOCALAPPDATA%\CohereTranscribeGUI` on Windows and `~/.config/CohereTranscribeGUI` on Linux.
 - Models go in the standard Hugging Face cache; the Settings page can change the folder.
 - `transformers` is pinned to a tested development commit, because Cohere Transcribe 2.0 is not in a release yet.

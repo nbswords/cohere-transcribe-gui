@@ -10,7 +10,8 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path $PSScriptRoot -Parent
 $BuildVenv = Join-Path $Root ".venv-build"
-$Dist = Join-Path $Root "dist"
+# Each version keeps its own folder, so an earlier build stays available to compare or reupload.
+$Dist = Join-Path $Root "dist\v$Version"
 
 function Invoke-Native {
     param([string]$Program, [string[]]$Arguments)

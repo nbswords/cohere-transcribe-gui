@@ -127,7 +127,7 @@ Linux 上視窗打不開、錯誤訊息提到 "xcb" 時，執行 `sudo apt insta
 <summary>給開發者</summary>
 
 - 測試：`.venv\Scripts\python -m unittest discover tests`（Linux：`.venv/bin/python`），不需要模型或 GPU。
-- 建置 Windows 發行版：`.\packaging\build_exe.ps1 -Version 1.0.0`，輸出到 `dist\`。
+- 建置 Windows 發行版：`.\packaging\build_exe.ps1 -Version 1.0.0`，輸出到 `dist\v1.0.0\`。
 - 設定檔：Windows 在 `%LOCALAPPDATA%\CohereTranscribeGUI`，Linux 在 `~/.config/CohereTranscribeGUI`。
 - 模型放在 Hugging Face 的標準快取，可在設定頁改位置。
 - `transformers` 固定在一個測試過的開發版 commit，因為 Cohere Transcribe 2.0 還沒進正式版。
