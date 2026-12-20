@@ -25,7 +25,22 @@ TARGET_LANGUAGES: Dict[str, TargetLanguage] = {language.code: language for langu
     TargetLanguage("pt", "Português", "Portuguese"),
     TargetLanguage("vi", "Tiếng Việt", "Vietnamese"),
 ]}
-DEFAULT_TARGET = "zh-Hant"
+# For a system language with no entry above; English is the language most viewers can read next.
+FALLBACK_TARGET = "en"
+SIMPLIFIED_CHINESE_LOCALES = ("zh_CN", "zh_SG")
+
+
+def target_for_locale(locale_name: str) -> str:
+    """The target matching a system locale such as "ja_JP": a viewer most likely wants their own language.
+
+    zh_CN and zh_SG write Simplified Chinese; zh_TW, zh_HK and zh_MO write Traditional.
+    """
+    if locale_name in SIMPLIFIED_CHINESE_LOCALES:
+        return "zh-Hans"
+    language = locale_name.split("_")[0]
+    if language == "zh":
+        return "zh-Hant"
+    return language if language in TARGET_LANGUAGES else FALLBACK_TARGET
 
 # The transcription languages, by the codes Cohere Transcribe 2.0 gives them.
 SOURCE_NAMES_IN_ENGLISH = {

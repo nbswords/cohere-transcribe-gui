@@ -9,6 +9,8 @@ from typing import Dict
 
 from PySide6.QtCore import QLocale
 
+from subtitle_translation.languages import target_for_locale
+
 UI_LANGUAGES = ("zh_TW", "zh_CN", "en")
 _active_language = "en"
 
@@ -352,11 +354,12 @@ def resolve_language(setting: str) -> str:
     return _language_for_locale(QLocale.system().name())
 
 
+# The interface comes in fewer languages than subtitles can be translated into; the rest use English.
+_INTERFACE_FOR_TARGET = {"zh-Hans": "zh_CN", "zh-Hant": "zh_TW"}
+
+
 def _language_for_locale(locale_name: str) -> str:
-    """zh_CN and zh_SG write Simplified Chinese; zh_TW, zh_HK and zh_MO write Traditional."""
-    if locale_name in ("zh_CN", "zh_SG"):
-        return "zh_CN"
-    return "zh_TW" if locale_name.startswith("zh") else "en"
+    return _INTERFACE_FOR_TARGET.get(target_for_locale(locale_name), "en")
 
 
 def tr(key: str, **values) -> str:

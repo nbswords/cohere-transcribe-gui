@@ -52,6 +52,15 @@ class TranslationTest(unittest.TestCase):
         self.assertEqual(_language_for_locale("zh_HK"), "zh_TW")
         self.assertEqual(_language_for_locale("ja_JP"), "en")
 
+    def test_translation_target_follows_the_system_language(self):
+        from subtitle_translation.languages import target_for_locale
+        self.assertEqual(target_for_locale("zh_TW"), "zh-Hant")
+        self.assertEqual(target_for_locale("zh_HK"), "zh-Hant")
+        self.assertEqual(target_for_locale("zh_CN"), "zh-Hans")
+        self.assertEqual(target_for_locale("ja_JP"), "ja")
+        self.assertEqual(target_for_locale("pt_BR"), "pt")
+        self.assertEqual(target_for_locale("sv_SE"), "en")
+
     def test_every_interface_language_can_be_chosen_in_settings(self):
         from cohere_gui.settings_page import UI_LANGUAGE_CHOICES
         self.assertEqual({value for value, _ in UI_LANGUAGE_CHOICES} - {"auto"}, set(UI_LANGUAGES))

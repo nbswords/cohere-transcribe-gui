@@ -10,14 +10,14 @@ import os
 from dataclasses import asdict, dataclass, field, fields
 from typing import List
 
-from PySide6.QtCore import QStandardPaths
+from PySide6.QtCore import QLocale, QStandardPaths
 
 from cohere_asr.model_ids import COHERE_MODEL_NAMES
 from cohere_asr.request import TranscriptionRequest
 from cohere_asr.subtitle_writers import ExportOptions
 from cohere_asr.transcriber import DEFAULT_PRECISION
 from cohere_asr.voice_detection import VoiceDetection
-from subtitle_translation.languages import DEFAULT_TARGET
+from subtitle_translation.languages import target_for_locale
 from subtitle_translation.recommendation import RECOMMENDED_MODEL
 
 APP_FOLDER_NAME = "CohereTranscribeGUI"
@@ -47,7 +47,7 @@ class AppSettings:
     word_timing: bool = False
     subtitle_text: str = ExportOptions([]).text.value
 
-    translation_target: str = DEFAULT_TARGET
+    translation_target: str = field(default_factory=lambda: target_for_locale(QLocale.system().name()))
     translation_model: str = RECOMMENDED_MODEL
 
 
