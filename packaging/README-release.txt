@@ -15,6 +15,8 @@ Best with an NVIDIA graphics card with 8 GB of memory or more (nano: 4 GB) and d
 Without one it runs on the processor, many times slower.
 Settings and the log file (app.log) are kept in %LOCALAPPDATA%\CohereTranscribeGUI.
 Interface language: Settings (gear icon, bottom left) > Interface language, then restart the app.
+Translation (optional): install Ollama from https://ollama.com, run "ollama pull gemma4:e4b",
+then use the translation card on the Results & export page. See the README on GitHub.
 
 Help, source code and updates: https://github.com/nbswords/cohere-transcribe-gui
 
@@ -30,6 +32,8 @@ Cohere Transcribe 語音轉字幕（繁體中文）
 沒有的話會改用 CPU 執行，速度會慢很多倍。
 設定與記錄檔（app.log）存在 %LOCALAPPDATA%\CohereTranscribeGUI。
 介面語言：左下角齒輪「設定」>「介面語言」，重新啟動後生效。
+翻譯（選用）：從 https://ollama.com 安裝 Ollama，執行「ollama pull gemma4:e4b」，
+再到「結果與匯出」頁的翻譯區使用。詳見 GitHub 上的 README。
 說明、原始碼與更新：https://github.com/nbswords/cohere-transcribe-gui
 
 
@@ -44,6 +48,8 @@ Cohere Transcribe 语音转字幕（简体中文）
 没有的话会改用 CPU 运行，速度会慢很多倍。
 设置与日志文件（app.log）保存在 %LOCALAPPDATA%\CohereTranscribeGUI。
 界面语言：左下角齿轮“设置” > “界面语言”，重新启动后生效。
+翻译（可选）：从 https://ollama.com 安装 Ollama，运行“ollama pull gemma4:e4b”，
+再到“结果与导出”页的翻译区使用。详见 GitHub 上的 README。
 说明、源代码与更新：https://github.com/nbswords/cohere-transcribe-gui
 
 License: AGPL-3.0 (see LICENSE). The model is made by Cohere Labs (Apache-2.0) and is not included.
