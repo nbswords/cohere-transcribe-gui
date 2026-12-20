@@ -34,11 +34,12 @@ This is an independent community project, not made by Cohere.
 - 14 languages, or detects the language for you: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese
 - Exports SRT, VTT, TXT, LRC, ASS and SMI
 - Karaoke: ASS that colours each word as it is sung (PotPlayer, mpv, VLC) and LRC with a time on every word (foobar2000 and other music players)
+- Translates subtitles on your own computer with any model in [Ollama](https://ollama.com), and exports the translation alone or under the original line
 - Lets you fix subtitle text and times before exporting
 - Can convert Chinese to Traditional (Taiwan wording) or Simplified
 - Interface in English, 繁體中文 and 简体中文
 
-It does not label speakers or translate (the model does neither).
+It does not label speakers (the model cannot).
 
 ## How to use it
 
@@ -57,6 +58,17 @@ Tips:
 - For recordings with a lot of quiet or whispered speech, keep **Skip silence** off (it is off by default).
 - **Songs and karaoke**: set **Content** to **Songs** so held notes do not split lines, then turn on **Word timing (karaoke)** before exporting ASS or LRC. Sung lyrics have more mistakes than speech, so check the text first.
 
+## Translating subtitles (optional)
+
+Translation runs on your computer with [Ollama](https://ollama.com), a free program that runs language models. Nothing is sent online.
+
+1. Install Ollama from [ollama.com](https://ollama.com); it starts by itself.
+2. Get a model: open a Command Prompt and run `ollama pull gemma4:e4b` (a 9.6 GB download; it uses about 3.3 GB of graphics memory).
+3. On **Results & export**, pick **Translate into** and the **Translation model**, then press **Translate this file** or **Translate all**. The translations appear in a new column, where you can fix them.
+4. Under **Subtitle text**, choose **Original**, **Translation** or **Original + translation (two lines)**, then export.
+
+Any model Ollama has installed can be chosen. Gemma 4 E4B is recommended because it translated Japanese into Traditional Chinese best of the small models tested ([how it was measured](benchmarks/translation.md)). Small models still make mistakes, especially with names, so check the translation before you share it.
+
 ## Troubleshooting
 
 | Problem | What to do |
@@ -65,6 +77,7 @@ Tips:
 | "CUDA out of memory" | Close other programs that use the graphics card, or switch to nano on the **Model** page. |
 | It only uses the CPU and is slow | Update the NVIDIA driver to version 570 or later. |
 | The progress bar stops for a while | Usually laughter or a drawn-out sound being transcribed again; it continues on its own. |
+| The translation model list is empty | Start Ollama (it is in the Start menu), then press **Refresh**. |
 | Something else | The log is at `%LOCALAPPDATA%\CohereTranscribeGUI\app.log`. You can attach it to an issue; remove your file names from it first. |
 
 ## Accuracy compared with Whisper
@@ -133,4 +146,4 @@ If the window does not open on Linux and the error mentions "xcb", run `sudo apt
 
 - This app grew out of [faster-whisper-GUI](https://github.com/CheshireCC/faster-whisper-GUI) by CheshireCC and keeps its license, **AGPL-3.0** (see [LICENSE](LICENSE)).
 - [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) is made by Cohere Labs (Apache-2.0). It is downloaded from Hugging Face and is not part of this project.
-- Built with [PySide6](https://doc.qt.io/qtforpython-6/), [QFluentWidgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets), [Silero VAD](https://github.com/snakers4/silero-vad) and [OpenCC](https://github.com/yichen0831/opencc-python).
+- Built with [PySide6](https://doc.qt.io/qtforpython-6/), [QFluentWidgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets), [Silero VAD](https://github.com/snakers4/silero-vad) and [OpenCC](https://github.com/yichen0831/opencc-python). Translation uses [Ollama](https://ollama.com) and the models you install in it, which have their own licenses.

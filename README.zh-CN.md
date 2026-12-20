@@ -34,11 +34,12 @@
 - 14 种语言，也能自动检测：中文、英语、日语、韩语、西班牙语、法语、德语、意大利语、葡萄牙语、荷兰语、波兰语、希腊语、阿拉伯语、越南语
 - 导出 SRT、VTT、TXT、LRC、ASS、SMI
 - 卡拉 OK：ASS 逐字变色（PotPlayer、mpv、VLC），LRC 每个字标上时间（foobar2000 等音乐播放器）
+- 在自己的电脑上翻译字幕，可以用 [Ollama](https://ollama.com) 里的任何模型；导出时可以只放译文，或原文下面加一行译文
 - 导出前可以直接修改字幕的文字和时间
 - 中文可转成繁体（台湾用语）或简体
 - 界面语言：English、繁體中文、简体中文
 
-不支持说话人标记和翻译（模型本身没有这两项功能）。
+不支持说话人标记（模型本身没有这项功能）。
 
 ## 使用方法
 
@@ -57,6 +58,17 @@
 - 小声或耳语很多的录音，请保持“跳过静音”关闭（默认就是关闭）。
 - **歌曲与卡拉 OK**：“内容”选“歌曲”，拉长音就不会被切成两行；导出 ASS 或 LRC 前打开“逐字时间（卡拉 OK）”。歌声的错字比说话多，导出前请先检查文字。
 
+## 翻译字幕（可选）
+
+翻译用 [Ollama](https://ollama.com) 在你的电脑上运行。Ollama 是免费的语言模型运行程序，不会把内容传到网上。
+
+1. 从 [ollama.com](https://ollama.com) 安装 Ollama，装好后会自动启动。
+2. 下载模型：打开“命令提示符”，运行 `ollama pull gemma4:e4b`（下载 9.6 GB，运行时约占 3.3 GB 显存）。
+3. 在 **结果与导出** 选“翻译成”和“翻译模型”，按 **翻译此文件** 或 **翻译全部**。译文会出现在新的一栏，可以直接修改。
+4. 在“字幕内容”选 **原文**、**译文** 或 **原文＋译文（两行）**，再导出。
+
+Ollama 里装的任何模型都能选。推荐 Gemma 4 E4B，是因为在测试过的小模型中，它把日文翻成繁体中文翻得最好（[测试方式](benchmarks/translation.md)，英文）。小模型还是会出错，尤其是人名，分享前请先检查译文。
+
 ## 常见问题
 
 | 问题 | 解决方法 |
@@ -65,6 +77,7 @@
 | 出现“CUDA out of memory” | 关闭其他使用显卡的程序，或在 **模型** 页改用 nano。 |
 | 只用 CPU、速度很慢 | 把 NVIDIA 驱动程序更新到 570 版以上。 |
 | 进度条停住一阵子 | 通常是笑声或拖长的声音正在重新转录，稍等就会继续。 |
+| 翻译模型列表是空的 | 启动 Ollama（在开始菜单里），再按 **刷新**。 |
 | 其他问题 | 日志在 `%LOCALAPPDATA%\CohereTranscribeGUI\app.log`。反馈问题时可以附上，但请先删掉里面的文件名。 |
 
 ## 准确度：与 Whisper 比较
@@ -133,4 +146,4 @@ Linux 上窗口打不开、错误信息提到 "xcb" 时，运行 `sudo apt insta
 
 - 本程序源自 CheshireCC 的 [faster-whisper-GUI](https://github.com/CheshireCC/faster-whisper-GUI)，许可为 **AGPL-3.0**（见 [LICENSE](LICENSE)）。
 - [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) 由 Cohere Labs 制作（Apache-2.0），从 Hugging Face 下载，不包含在本项目中。
-- 使用 [PySide6](https://doc.qt.io/qtforpython-6/)、[QFluentWidgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets)、[Silero VAD](https://github.com/snakers4/silero-vad)、[OpenCC](https://github.com/yichen0831/opencc-python)。
+- 使用 [PySide6](https://doc.qt.io/qtforpython-6/)、[QFluentWidgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets)、[Silero VAD](https://github.com/snakers4/silero-vad)、[OpenCC](https://github.com/yichen0831/opencc-python)。翻译使用 [Ollama](https://ollama.com) 和你在其中安装的模型，各有自己的许可证。
