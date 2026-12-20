@@ -6,10 +6,11 @@ from collections import Counter
 from typing import Dict, List
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QTableWidgetItem, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QTableWidgetItem, QWidget
 from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, PrimaryPushButton, PushButton, SwitchButton,
                             TableWidget)
 
+from cohere_asr.subtitle_readers import SUBTITLE_EXTENSIONS
 from cohere_asr.subtitle_writers import RENDERERS, SUBTITLE_FORMATS, WORD_TIMED_RENDERERS, ExportOptions, SubtitleText
 from cohere_asr.transcript import SubtitleLine, Transcript
 from subtitle_translation.ollama import OllamaClient
@@ -32,6 +33,7 @@ START_COLUMN, END_COLUMN, TEXT_COLUMN, TRANSLATION_COLUMN = range(4)
 class ResultsPage(Page):
     export_requested = Signal(list)  # the Transcripts to export
     invalid_time = Signal(str)  # the text that was not a time
+    subtitles_chosen = Signal(list)  # paths of subtitle files to open
 
     def __init__(self, parent=None, translation_client: OllamaClient = OllamaClient()):
         super().__init__("resultsPage", tr("results.title"), parent)
@@ -56,7 +58,14 @@ class ResultsPage(Page):
         self.file_choice = ComboBox()
         self.file_choice.setMinimumWidth(360)
         self.file_choice.currentIndexChanged.connect(self._show_selected)
-        rows.addWidget(option_row(tr("results.file"), self.file_choice))
+        self.open_subtitles = PushButton(tr("results.open_subtitles"))
+        self.open_subtitles.clicked.connect(self._choose_subtitles)
+        file_line = QWidget()
+        file_row = QHBoxLayout(file_line)
+        file_row.setContentsMargins(0, 0, 0, 0)
+        file_row.addWidget(self.file_choice)
+        file_row.addWidget(self.open_subtitles)
+        rows.addWidget(option_row(tr("results.file"), file_line))
 
         self.empty_label = BodyLabel(tr("results.empty"))
         rows.addWidget(self.empty_label)
@@ -152,6 +161,13 @@ class ResultsPage(Page):
     def _selected_paths(self) -> List[str]:
         path = self.file_choice.currentData()
         return [path] if path else []
+
+    def _choose_subtitles(self) -> None:
+        pattern = " ".join(f"*{extension}" for extension in SUBTITLE_EXTENSIONS)
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("results.open_subtitles"), "",
+                                                f"{tr('results.subtitle_filter')} ({pattern})")
+        if paths:
+            self.subtitles_chosen.emit(paths)
 
     def _request_export(self, paths: List[str]) -> None:
         self.export_requested.emit([self.transcripts[path] for path in paths])

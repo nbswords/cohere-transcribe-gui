@@ -35,6 +35,7 @@ This is an independent community project, not made by Cohere.
 - Exports SRT, VTT, TXT, LRC, ASS and SMI
 - Karaoke: ASS that colours each word as it is sung (PotPlayer, mpv, VLC) and LRC with a time on every word (foobar2000 and other music players)
 - Translates subtitles on your own computer with any model in [Ollama](https://ollama.com), and exports the translation alone or under the original line
+- Opens existing SRT, VTT, ASS and LRC subtitles to edit or translate them; exports never overwrite the opened file
 - Lets you fix subtitle text and times before exporting
 - Can convert Chinese to Traditional (Taiwan wording) or Simplified
 - Interface in English, 繁體中文 and 简体中文
@@ -66,6 +67,8 @@ Translation runs on your computer with [Ollama](https://ollama.com), a free prog
 2. Get a model: open a Command Prompt and run `ollama pull gemma4:e4b` (a 9.6 GB download; it uses about 3.3 GB of graphics memory).
 3. On **Results & export**, pick **Translate into** and the **Translation model**, then press **Translate this file** or **Translate all**. The translations appear in a new column, where you can fix them.
 4. Under **Subtitle text**, choose **Original**, **Translation** or **Original + translation (two lines)**, then export.
+
+To translate subtitles you already have, press **Open subtitles…** on **Results & export** (or drag SRT, VTT, ASS or LRC files onto the window), then follow steps 3 and 4. The export is saved as a new file, such as `movie (2).srt`, so the opened file is kept as it was.
 
 Any model Ollama has installed can be chosen. Gemma 4 E4B is recommended because it translated Japanese into Traditional Chinese best of the small models tested ([how it was measured](benchmarks/translation.md)). Small models still make mistakes, especially with names, so check the translation before you share it.
 

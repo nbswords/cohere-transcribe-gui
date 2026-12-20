@@ -10,6 +10,7 @@ from typing import List, Optional
 from PySide6.QtCore import Qt
 from qfluentwidgets import FluentIcon, FluentWindow, InfoBar, InfoBarPosition, MessageBox, NavigationItemPosition
 
+from cohere_asr.subtitle_readers import is_subtitle_file, read_all
 from cohere_asr.subtitle_writers import existing_targets, write_subtitles
 from cohere_asr.transcriber import CohereTranscriber, LoadOptions
 from cohere_asr.request import TranscriptionRequest
@@ -80,6 +81,7 @@ class MainWindow(FluentWindow):
         self.transcribe_page.start_requested.connect(self.start_transcription)
         self.transcribe_page.cancel_requested.connect(self.cancel_transcription)
         self.results_page.export_requested.connect(self.export)
+        self.results_page.subtitles_chosen.connect(self.open_subtitles)
         translation = self.results_page.translation
         translation.translate_current.connect(lambda: self.translate(self.results_page.selected_transcripts()))
         translation.translate_all.connect(lambda: self.translate(self.results_page.all_transcripts()))
@@ -259,6 +261,18 @@ class MainWindow(FluentWindow):
         self.translate_worker = None
         self.results_page.translation.show_idle()
 
+    # --- subtitle files ---------------------------------------------------------------------------
+
+    def open_subtitles(self, paths: List[str]) -> None:
+        """Existing subtitles join the results, to be edited, translated and exported like a transcription."""
+        transcripts, failures = read_all([os.path.normpath(path) for path in paths])
+        for transcript in transcripts:
+            self.results_page.add_transcript(transcript)
+        if failures:
+            self._notify_error(tr("results.open_failed", names="\n".join(os.path.basename(path) for path in failures)))
+        if transcripts:
+            self.switchTo(self.results_page)
+
     # --- export -----------------------------------------------------------------------------------
 
     def export(self, transcripts: List[Transcript]) -> None:
@@ -295,8 +309,14 @@ class MainWindow(FluentWindow):
             event.acceptProposedAction()
 
     def dropEvent(self, event) -> None:
-        self.transcribe_page.add_paths([url.toLocalFile() for url in event.mimeData().urls()])
-        self.switchTo(self.transcribe_page)
+        paths = [url.toLocalFile() for url in event.mimeData().urls()]
+        subtitles = [path for path in paths if is_subtitle_file(path)]
+        media = [path for path in paths if not is_subtitle_file(path)]
+        if media:
+            self.transcribe_page.add_paths(media)
+            self.switchTo(self.transcribe_page)
+        if subtitles:
+            self.open_subtitles(subtitles)
 
     def closeEvent(self, event) -> None:
         for page in self.pages:

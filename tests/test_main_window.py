@@ -237,6 +237,24 @@ class ResultsEditTest(WindowTestCase):
         with open(path, encoding="utf-8") as exported:
             self.assertEqual(exported.read(), "hello\n譯hello\n")
 
+    def test_an_opened_subtitle_file_can_be_translated_and_exported_beside_it(self):
+        srt = os.path.join(self.folder.name, "movie.srt")
+        broken = os.path.join(self.folder.name, "broken.srt")
+        with open(srt, "w", encoding="utf-8") as subtitle_file:
+            subtitle_file.write("1\n00:00:01,000 --> 00:00:02,000\nhello\n")
+        with open(broken, "w", encoding="utf-8") as subtitle_file:
+            subtitle_file.write("no cues here\n")
+        self.window.open_subtitles([srt, broken])
+        results = self.window.results_page
+        self.assertEqual(list(results.transcripts), [srt])
+        results.translation.refresh_models()
+        results.translation.current_button.click()
+        self.assertTrue(wait_until(lambda: self.window.translate_worker is None))
+        self.assertEqual(results.table.item(0, TRANSLATION_COLUMN).text(), "譯hello")
+        options = replace(results.export_options(), formats=["srt"], output_dir="")
+        [path] = write_subtitles(results.all_transcripts(), options)
+        self.assertEqual(os.path.basename(path), "movie (2).srt")
+
     def test_the_word_timing_switch_exports_word_timed_files(self):
         self.window.results_page.word_timing.setChecked(True)
         self.assertIs(self.window.results_page.export_options().renderers, WORD_TIMED_RENDERERS)

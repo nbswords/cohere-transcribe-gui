@@ -193,7 +193,17 @@ STRINGS: Dict[str, Dict[str, str]] = {
 
     # results page
     "results.title": {"zh_TW": "結果與匯出", "zh_CN": "结果与导出", "en": "Results & export"},
-    "results.empty": {"zh_TW": "還沒有轉錄結果。", "zh_CN": "还没有转录结果。", "en": "No transcripts yet."},
+    "results.empty": {
+        "zh_TW": "還沒有轉錄結果。也可以開啟現有的字幕檔來編輯或翻譯。",
+        "zh_CN": "还没有转录结果。也可以打开现有的字幕文件来编辑或翻译。",
+        "en": "No transcripts yet. You can also open existing subtitle files to edit or translate them.",
+    },
+    "results.open_subtitles": {"zh_TW": "開啟字幕檔…", "zh_CN": "打开字幕文件…", "en": "Open subtitles…"},
+    "results.subtitle_filter": {"zh_TW": "字幕檔", "zh_CN": "字幕文件", "en": "Subtitle files"},
+    "results.open_failed": {
+        "zh_TW": "找不到可讀的字幕：\n{names}", "zh_CN": "找不到可读取的字幕：\n{names}",
+        "en": "No subtitles could be read from:\n{names}",
+    },
     "results.file": {"zh_TW": "檔案", "zh_CN": "文件", "en": "File"},
     "results.col.start": {"zh_TW": "開始", "zh_CN": "开始", "en": "Start"},
     "results.col.end": {"zh_TW": "結束", "zh_CN": "结束", "en": "End"},

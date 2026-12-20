@@ -10,6 +10,7 @@ from enum import Enum
 from html import escape
 from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
+from .subtitle_readers import is_subtitle_file
 from .timecode import split_time
 from .transcript import SubtitleLine, Transcript
 
@@ -101,8 +102,9 @@ def _replace_file(path: str, text: str, encoding: str) -> None:
 
 def unique_base_paths(source_paths: List[str], output_dir: Optional[str]) -> List[str]:
     """Output paths without extension. Sources that share a name ("a/talk.wav", "b/talk.mp4") would
-    overwrite each other in one output folder, so later ones get " (2)", " (3)", ... appended."""
-    taken = set()
+    overwrite each other in one output folder, so later ones get " (2)", " (3)", ... appended.
+    An opened subtitle file is never written over: its own name counts as taken."""
+    taken = {os.path.normcase(os.path.splitext(os.path.abspath(path))[0]) for path in source_paths if is_subtitle_file(path)}
     bases = []
     for source_path in source_paths:
         folder = output_dir or os.path.dirname(os.path.abspath(source_path))
