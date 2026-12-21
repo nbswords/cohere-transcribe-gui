@@ -11,6 +11,7 @@
 
 使用 [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) 語音辨識模型。
 這是獨立的社群專案，並非 Cohere 官方製作。
+運作原理和與 Whisper 的比較：[Medium 介紹文章（英文）](https://medium.com/@nbswords/cohere-transcribe-2-0-gui-a-free-desktop-app-that-turns-audio-into-subtitles-597dce810bdb)。
 
 ## 下載與安裝（Windows）
 

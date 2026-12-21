@@ -11,6 +11,7 @@ Turn audio and video into subtitles. Everything runs on your own computer; nothi
 
 Uses the [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) speech recognition model.
 This is an independent community project, not made by Cohere.
+How it works and how it compares with Whisper: [blog post on Medium](https://medium.com/@nbswords/cohere-transcribe-2-0-gui-a-free-desktop-app-that-turns-audio-into-subtitles-597dce810bdb).
 
 ## Download and install (Windows)
 
