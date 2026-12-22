@@ -8,6 +8,7 @@ from typing import List, Optional
 import torch
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
+from . import gpu
 from .languages import SUPPORTED_LANGUAGES
 from .memory_fitting import MemoryFittingBatches
 from .model_files import local_model_dir
@@ -35,18 +36,23 @@ TORCH_DTYPES = {"float16": torch.float16, "bfloat16": torch.bfloat16, "float32":
 DEFAULT_PRECISION = "bfloat16"
 
 
+def dtype_for(device: torch.device, precision: str) -> torch.dtype:
+    """The chosen precision on a graphics card; the CPU always uses float32."""
+    return torch.float32 if device.type == gpu.CPU else TORCH_DTYPES[precision]
+
+
 @dataclass(frozen=True)
 class LoadOptions:
     model: str  # a Hugging Face repo id or a local model folder
-    device: str = "cuda"
+    device: str = gpu.GPU  # gpu.GPU or gpu.CPU
     precision: str = DEFAULT_PRECISION
     cache_dir: Optional[str] = None  # None: the standard Hugging Face cache
 
 
 class CohereTranscriber:
     def __init__(self, options: LoadOptions):
-        self.device = _torch_device(options.device)
-        self.dtype = TORCH_DTYPES[options.precision] if self.device.type == "cuda" else torch.float32
+        self.device = gpu.torch_device(options.device)
+        self.dtype = dtype_for(self.device, options.precision)
         model_dir = local_model_dir(options.model, options.cache_dir)
         self.processor = AutoProcessor.from_pretrained(model_dir)
         self.model = AutoModelForSpeechSeq2Seq.from_pretrained(model_dir, dtype=self.dtype).to(self.device)
@@ -60,10 +66,7 @@ class CohereTranscriber:
 
     def free_graphics_memory_gib(self) -> Optional[float]:
         """Graphics memory still free, or None when running on the CPU."""
-        if self.device.type != "cuda":
-            return None
-        free_bytes, _ = torch.cuda.mem_get_info(self.device)
-        return free_bytes / 2**30
+        return gpu.free_memory_gib(self.device)
 
     def is_short_of_graphics_memory(self) -> bool:
         free = self.free_graphics_memory_gib()
@@ -85,8 +88,7 @@ class CohereTranscriber:
         return transcripts
 
     def _release_cached_memory(self) -> None:
-        if self.device.type == "cuda":
-            torch.cuda.empty_cache()
+        gpu.release_cached_memory(self.device)
 
     @torch.inference_mode()
     def _transcribe_batch(self, pieces: List[AudioPiece], request: TranscriptionRequest) -> List[PieceTranscript]:
@@ -156,9 +158,3 @@ class _OneFileResult:
         if self._error:
             raise self._error
         return self._transcript
-
-
-def _torch_device(device: str) -> torch.device:
-    if device == "cuda" and torch.cuda.is_available():
-        return torch.device("cuda")
-    return torch.device("cpu")

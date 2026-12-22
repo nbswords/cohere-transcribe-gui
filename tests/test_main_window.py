@@ -3,13 +3,15 @@
 
 import os
 import re
+import sys
 import tempfile
 import time
 import unittest
 from dataclasses import replace
 from types import SimpleNamespace
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if sys.platform != "darwin":  # on macOS the window needs a real native view, so the tests open one
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QThread, Signal  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402

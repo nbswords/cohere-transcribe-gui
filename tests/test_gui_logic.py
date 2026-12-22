@@ -87,6 +87,12 @@ class SettingsTest(unittest.TestCase):
             Path(path).write_text(json.dumps({"theme": "dark", "removed_option": 1}), encoding="utf-8")
             self.assertEqual(load_settings(path), AppSettings(theme="dark"))
 
+    def test_a_gpu_choice_saved_before_apple_support_stays_a_gpu_choice(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "settings.json")
+            Path(path).write_text(json.dumps({"device": "cuda"}), encoding="utf-8")
+            self.assertEqual(load_settings(path).device, "gpu")
+
     def test_defaults_carry_no_personal_paths(self):
         defaults = AppSettings()
         self.assertEqual((defaults.cache_dir, defaults.output_dir), ("", ""))

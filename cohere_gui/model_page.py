@@ -1,11 +1,11 @@
 # coding:utf-8
 """Choose the Cohere model, device and precision, and load or unload it."""
 
-import torch
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout
 from qfluentwidgets import BodyLabel, ComboBox, PrimaryPushButton, PushButton
 
+from cohere_asr import gpu
 from cohere_asr.model_ids import COHERE_MODEL_NAMES, is_cohere_model
 from cohere_asr.transcriber import TORCH_DTYPES, LoadOptions
 
@@ -51,9 +51,9 @@ class ModelPage(Page):
     def _build_runtime_card(self) -> None:
         rows = self.add_card()
         self.device = ComboBox()
-        self.device.addItem(tr("model.device.cuda"), userData="cuda")
-        self.device.addItem(tr("model.device.cpu"), userData="cpu")
-        gpu_hint = None if torch.cuda.is_available() else tr("model.device.no_gpu")
+        self.device.addItem(tr("model.device.gpu"), userData=gpu.GPU)
+        self.device.addItem(tr("model.device.cpu"), userData=gpu.CPU)
+        gpu_hint = None if gpu.available_backend() else tr("model.device.no_gpu")
         rows.addWidget(option_row(tr("model.device"), self.device, gpu_hint))
 
         self.precision = ComboBox()

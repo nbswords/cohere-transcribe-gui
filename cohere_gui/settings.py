@@ -12,6 +12,7 @@ from typing import List
 
 from PySide6.QtCore import QLocale, QStandardPaths
 
+from cohere_asr.gpu import GPU
 from cohere_asr.model_ids import COHERE_MODEL_NAMES
 from cohere_asr.request import TranscriptionRequest
 from cohere_asr.subtitle_writers import ExportOptions
@@ -31,7 +32,7 @@ class AppSettings:
     cache_dir: str = ""  # empty: the default Hugging Face cache
 
     model: str = COHERE_MODEL_NAMES[0]  # a repo id, or a local folder
-    device: str = "cuda"
+    device: str = GPU  # GPU or CPU
     precision: str = DEFAULT_PRECISION
 
     language: str = ""  # empty: detect automatically
@@ -56,6 +57,10 @@ def settings_path() -> str:
     return os.path.join(config_root, APP_FOLDER_NAME, SETTINGS_FILE_NAME)
 
 
+# What a GPU choice was saved as when NVIDIA was the only graphics card supported.
+DEVICE_NAME_BEFORE_MPS = "cuda"
+
+
 def load_settings(path: str) -> AppSettings:
     """Saved settings over the defaults; unknown or missing keys are ignored."""
     try:
@@ -63,6 +68,8 @@ def load_settings(path: str) -> AppSettings:
             saved = json.load(settings_file)
     except (OSError, ValueError):
         return AppSettings()
+    if saved.get("device") == DEVICE_NAME_BEFORE_MPS:
+        saved["device"] = GPU
     known = {item.name for item in fields(AppSettings)}
     return AppSettings(**{key: value for key, value in saved.items() if key in known})
 

@@ -4,9 +4,9 @@
 import gc
 from typing import Optional
 
-import torch
 from PySide6.QtCore import QObject, Signal
 
+from cohere_asr.gpu import release_all_cached_memory
 from cohere_asr.transcriber import CohereTranscriber, LoadOptions
 
 from .workers import ModelLoadWorker
@@ -44,8 +44,7 @@ class ModelSession(QObject):
         self.transcriber = None
         self.loaded_options = None
         gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        release_all_cached_memory()
 
     def _on_loaded(self, transcriber: CohereTranscriber, options: LoadOptions) -> None:
         self._load_worker = None

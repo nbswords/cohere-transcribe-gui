@@ -25,8 +25,8 @@
 
 | 需要 | |
 | --- | --- |
-| 系統 | Windows 10 或 11（64 位元）。Linux 請看[從原始碼執行](#從原始碼執行) |
-| 顯示卡 | NVIDIA，顯示記憶體 8 GB 以上（nano 模型 4 GB），驅動程式 570 版以上。沒有也能用 CPU，但慢很多 |
+| 系統 | Windows 10 或 11（64 位元）。Linux 或 macOS 請看[從原始碼執行](#從原始碼執行) |
+| 顯示卡 | NVIDIA，顯示記憶體 8 GB 以上（nano 模型 4 GB），驅動程式 570 版以上；或 Apple 晶片的 Mac（[從原始碼執行](#從原始碼執行)）。沒有也能用 CPU，但慢很多 |
 | 硬碟空間 | 約 13 GB。裝好後可刪掉 .zip 檔，剩約 10 GB |
 
 ## 功能
@@ -82,7 +82,7 @@ Ollama 裡裝的任何模型都能選。推薦 Gemma 4 E4B，是因為在測試�
 | 只用 CPU、速度很慢 | 把 NVIDIA 驅動程式更新到 570 版以上。 |
 | 進度列停住一陣子 | 通常是笑聲或拉長的聲音正在重新轉錄，等一下就會繼續。 |
 | 翻譯模型清單是空的 | 啟動 Ollama（在開始選單裡），再按 **重新整理**。 |
-| 其他問題 | 記錄檔在 `%LOCALAPPDATA%\CohereTranscribeGUI\app.log`。回報問題時可以附上，但請先刪掉裡面的檔名。 |
+| 其他問題 | 記錄檔在 `%LOCALAPPDATA%\CohereTranscribeGUI\app.log`（macOS：`~/Library/Preferences/CohereTranscribeGUI/app.log`）。回報問題時可以附上，但請先刪掉裡面的檔名。 |
 
 ## 準確度：與 Whisper 比較
 
@@ -115,7 +115,7 @@ cd cohere-transcribe-gui
 .\run_gui.ps1
 ```
 
-**Linux**（安裝 uv：`curl -LsSf https://astral.sh/uv/install.sh | sh`）：
+**Linux 或 macOS**（安裝 uv：`curl -LsSf https://astral.sh/uv/install.sh | sh`）：
 
 ```bash
 git clone https://github.com/nbswords/cohere-transcribe-gui.git
@@ -126,13 +126,14 @@ cd cohere-transcribe-gui
 
 NVIDIA 驅動程式較舊時，安裝改用 `-Torch cu126`（Linux：`--torch cu126`）；沒有 NVIDIA 顯示卡用 `cpu`。
 Linux 上視窗打不開、錯誤訊息提到 "xcb" 時，執行 `sudo apt install libxcb-cursor0`。
+macOS 需要 Apple 晶片的 Mac（M1 以上）和 macOS 14 以上，會使用它的 GPU（MPS）。這是新功能，還沒在真正的 Mac 上測試過，有問題請回報。記憶體 8 GB 的 Mac 請在 **模型** 頁選 nano。沒有現成的 Mac 應用程式。
 
 <details>
 <summary>給開發者</summary>
 
-- 測試：`.venv\Scripts\python -m unittest discover tests`（Linux：`.venv/bin/python`），不需要模型或 GPU。
+- 測試：`.venv\Scripts\python -m unittest discover tests`（Linux 和 macOS：`.venv/bin/python`），不需要模型或 GPU。
 - 建置 Windows 發行版：`.\packaging\build_exe.ps1 -Version 1.0.0`，輸出到 `dist\v1.0.0\`。
-- 設定檔：Windows 在 `%LOCALAPPDATA%\CohereTranscribeGUI`，Linux 在 `~/.config/CohereTranscribeGUI`。
+- 設定檔：Windows 在 `%LOCALAPPDATA%\CohereTranscribeGUI`，Linux 在 `~/.config/CohereTranscribeGUI`，macOS 在 `~/Library/Preferences/CohereTranscribeGUI`。
 - 模型放在 Hugging Face 的標準快取，可在設定頁改位置。
 - `transformers` 固定在一個測試過的開發版 commit，因為 Cohere Transcribe 2.0 還沒進正式版。
 

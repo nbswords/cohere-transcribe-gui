@@ -21,12 +21,17 @@ from .progress_estimate import (STAGE_SHARES_WITH_VOICE_DETECTION, STAGE_SHARES_
 
 log = logging.getLogger(__name__)
 
+# macOS gives a new thread only 512 KB, too thin for PyTorch; Windows and Linux give megabytes.
+MODEL_THREAD_STACK_BYTES = 16 * 2**20
+
+
 class ModelLoadWorker(QThread):
     loaded = Signal(object)  # CohereTranscriber
     failed = Signal(str)
 
     def __init__(self, options: LoadOptions, parent=None):
         super().__init__(parent)
+        self.setStackSize(MODEL_THREAD_STACK_BYTES)
         self.options = options
 
     def run(self) -> None:
@@ -47,6 +52,7 @@ class TranscribeWorker(QThread):
 
     def __init__(self, transcriber: CohereTranscriber, paths: List[str], request: TranscriptionRequest, parent=None):
         super().__init__(parent)
+        self.setStackSize(MODEL_THREAD_STACK_BYTES)
         self.transcriber = transcriber
         self.paths = paths
         self.request = request

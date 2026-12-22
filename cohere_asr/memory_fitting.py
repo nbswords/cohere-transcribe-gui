@@ -9,8 +9,7 @@ smaller size stays for the rest of the run, since the memory is not likely to co
 from dataclasses import dataclass
 from typing import Callable, List, Optional
 
-import torch
-
+from .gpu import is_out_of_memory
 from .shared_batches import BatchRunner
 from .speech_chunks import AudioPiece
 from .transcript import PieceTranscript
@@ -37,8 +36,8 @@ class MemoryFittingBatches:
     def _run_unless_out_of_memory(self, part: List[AudioPiece]) -> Optional[List[PieceTranscript]]:
         try:
             return self.run_batch(part)
-        except torch.cuda.OutOfMemoryError:
-            if len(part) == 1:
+        except RuntimeError as error:
+            if len(part) == 1 or not is_out_of_memory(error):
                 raise
             return None
 

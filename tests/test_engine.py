@@ -494,12 +494,93 @@ class MemoryFittingBatchesTest(unittest.TestCase):
         self.assertEqual(runner(list(range(6))), [f"text {piece}" for piece in range(6)])
         self.assertEqual(self.sizes_tried, [16, 8, 4, 4, 4, 4, 4, 2])
 
+    def test_apple_gpu_out_of_memory_is_handled_like_cuda(self):
+        from cohere_asr.memory_fitting import MemoryFittingBatches
+        sizes_tried = []
+
+        def run_batch(pieces):
+            sizes_tried.append(len(pieces))
+            if len(pieces) > 2:
+                raise RuntimeError("MPS backend out of memory (MPS allocated: 9.5 GB)")
+            return list(pieces)
+
+        runner = MemoryFittingBatches(run_batch, 4, release_memory=lambda: None, on_smaller_batches=lambda size: None)
+        self.assertEqual(runner([1, 2, 3, 4]), [1, 2, 3, 4])
+        self.assertEqual(sizes_tried, [4, 2, 2])
+
+    def test_other_runtime_errors_are_not_mistaken_for_running_out_of_memory(self):
+        from cohere_asr.memory_fitting import MemoryFittingBatches
+
+        def run_batch(pieces):
+            raise RuntimeError("shape mismatch")
+
+        runner = MemoryFittingBatches(run_batch, 4, release_memory=lambda: None, on_smaller_batches=lambda size: None)
+        with self.assertRaisesRegex(RuntimeError, "shape mismatch"):
+            runner([1, 2, 3, 4])
+
     def test_a_single_piece_that_does_not_fit_fails_its_batch(self):
         import torch
         runner = self.runner(fits=0)
         with self.assertRaises(torch.cuda.OutOfMemoryError):
             runner([1, 2])
         self.assertEqual(self.sizes_reported, [1])
+
+
+class GpuChoiceTest(unittest.TestCase):
+    """A GPU choice uses whichever graphics card there is, and falls back to the CPU."""
+
+    def device_for(self, choice, cuda, mps):
+        from unittest import mock
+        from cohere_asr import gpu
+        with mock.patch("torch.cuda.is_available", return_value=cuda), \
+                mock.patch("torch.backends.mps.is_available", return_value=mps):
+            return gpu.torch_device(choice).type
+
+    def test_gpu_prefers_cuda_then_apple_mps_then_cpu(self):
+        from cohere_asr.gpu import GPU
+        self.assertEqual(self.device_for(GPU, cuda=True, mps=True), "cuda")
+        self.assertEqual(self.device_for(GPU, cuda=False, mps=True), "mps")
+        self.assertEqual(self.device_for(GPU, cuda=False, mps=False), "cpu")
+
+    def test_cpu_choice_stays_on_the_cpu(self):
+        from cohere_asr.gpu import CPU
+        self.assertEqual(self.device_for(CPU, cuda=True, mps=True), "cpu")
+
+    def test_an_unknown_choice_is_an_error_not_a_silent_cpu_run(self):
+        with self.assertRaises(ValueError):
+            self.device_for("cuda", cuda=True, mps=False)
+
+    def test_apple_gpu_memory_is_the_recommended_limit_less_what_the_app_holds(self):
+        import torch
+        from unittest import mock
+        from cohere_asr.gpu import free_memory_gib
+        with mock.patch("torch.mps.recommended_max_memory", return_value=10 * 2**30), \
+                mock.patch("torch.mps.driver_allocated_memory", return_value=4 * 2**30):
+            self.assertEqual(free_memory_gib(torch.device("mps")), 6.0)
+        self.assertIsNone(free_memory_gib(torch.device("cpu")))
+
+    def test_apple_gpu_cache_is_released(self):
+        import torch
+        from unittest import mock
+        from cohere_asr.gpu import release_cached_memory
+        with mock.patch("torch.mps.empty_cache") as empty_cache:
+            release_cached_memory(torch.device("mps"))
+        empty_cache.assert_called_once_with()
+
+    def test_apple_gpu_uses_the_chosen_precision_and_the_cpu_does_not(self):
+        import torch
+        from cohere_asr.transcriber import dtype_for
+        self.assertEqual(dtype_for(torch.device("mps"), "bfloat16"), torch.bfloat16)
+        self.assertEqual(dtype_for(torch.device("cpu"), "bfloat16"), torch.float32)
+
+    def test_cpu_fallback_for_missing_apple_gpu_operations_is_set_before_torch_loads(self):
+        import subprocess
+        import sys
+        environment = {key: value for key, value in os.environ.items() if key != "PYTORCH_ENABLE_MPS_FALLBACK"}
+        code = "import os, sys, cohere_asr; print(os.environ['PYTORCH_ENABLE_MPS_FALLBACK'], 'torch' in sys.modules)"
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=environment,
+                                cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assertEqual(result.stdout.split(), ["1", "False"], result.stderr)
 
 
 class SharedBatchesTest(unittest.TestCase):

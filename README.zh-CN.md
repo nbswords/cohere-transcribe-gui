@@ -25,8 +25,8 @@
 
 | 需要 | |
 | --- | --- |
-| 系统 | Windows 10 或 11（64 位）。Linux 请看[从源代码运行](#从源代码运行) |
-| 显卡 | NVIDIA，显存 8 GB 以上（nano 模型 4 GB），驱动程序 570 版以上。没有也能用 CPU，但慢很多 |
+| 系统 | Windows 10 或 11（64 位）。Linux 或 macOS 请看[从源代码运行](#从源代码运行) |
+| 显卡 | NVIDIA，显存 8 GB 以上（nano 模型 4 GB），驱动程序 570 版以上；或 Apple 芯片的 Mac（[从源代码运行](#从源代码运行)）。没有也能用 CPU，但慢很多 |
 | 硬盘空间 | 约 13 GB。装好后可删除 .zip 文件，剩约 10 GB |
 
 ## 功能
@@ -82,7 +82,7 @@ Ollama 里装的任何模型都能选。推荐 Gemma 4 E4B，是因为在测试�
 | 只用 CPU、速度很慢 | 把 NVIDIA 驱动程序更新到 570 版以上。 |
 | 进度条停住一阵子 | 通常是笑声或拖长的声音正在重新转录，稍等就会继续。 |
 | 翻译模型列表是空的 | 启动 Ollama（在开始菜单里），再按 **刷新**。 |
-| 其他问题 | 日志在 `%LOCALAPPDATA%\CohereTranscribeGUI\app.log`。反馈问题时可以附上，但请先删掉里面的文件名。 |
+| 其他问题 | 日志在 `%LOCALAPPDATA%\CohereTranscribeGUI\app.log`（macOS：`~/Library/Preferences/CohereTranscribeGUI/app.log`）。反馈问题时可以附上，但请先删掉里面的文件名。 |
 
 ## 准确度：与 Whisper 比较
 
@@ -115,7 +115,7 @@ cd cohere-transcribe-gui
 .\run_gui.ps1
 ```
 
-**Linux**（安装 uv：`curl -LsSf https://astral.sh/uv/install.sh | sh`）：
+**Linux 或 macOS**（安装 uv：`curl -LsSf https://astral.sh/uv/install.sh | sh`）：
 
 ```bash
 git clone https://github.com/nbswords/cohere-transcribe-gui.git
@@ -126,13 +126,14 @@ cd cohere-transcribe-gui
 
 NVIDIA 驱动程序较旧时，安装改用 `-Torch cu126`（Linux：`--torch cu126`）；没有 NVIDIA 显卡用 `cpu`。
 Linux 上窗口打不开、错误信息提到 "xcb" 时，运行 `sudo apt install libxcb-cursor0`。
+macOS 需要 Apple 芯片的 Mac（M1 以上）和 macOS 14 以上，会使用它的 GPU（MPS）。这是新功能，还没在真正的 Mac 上测试过，有问题请反馈。内存 8 GB 的 Mac 请在 **模型** 页选 nano。没有现成的 Mac 应用。
 
 <details>
 <summary>给开发者</summary>
 
-- 测试：`.venv\Scripts\python -m unittest discover tests`（Linux：`.venv/bin/python`），不需要模型或 GPU。
+- 测试：`.venv\Scripts\python -m unittest discover tests`（Linux 和 macOS：`.venv/bin/python`），不需要模型或 GPU。
 - 构建 Windows 发布版：`.\packaging\build_exe.ps1 -Version 1.0.0`，输出到 `dist\v1.0.0\`。
-- 设置文件：Windows 在 `%LOCALAPPDATA%\CohereTranscribeGUI`，Linux 在 `~/.config/CohereTranscribeGUI`。
+- 设置文件：Windows 在 `%LOCALAPPDATA%\CohereTranscribeGUI`，Linux 在 `~/.config/CohereTranscribeGUI`，macOS 在 `~/Library/Preferences/CohereTranscribeGUI`。
 - 模型放在 Hugging Face 的标准缓存，可在设置页改位置。
 - `transformers` 固定在一个测试过的开发版 commit，因为 Cohere Transcribe 2.0 还没进正式版。
 

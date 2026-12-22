@@ -54,12 +54,16 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "en": "Folder containing config.json",
     },
     "model.device": {"zh_TW": "運算裝置", "zh_CN": "计算设备", "en": "Device"},
-    "model.device.cuda": {"zh_TW": "GPU（CUDA）", "zh_CN": "GPU（CUDA）", "en": "GPU (CUDA)"},
+    "model.device.gpu": {
+        "zh_TW": "GPU（NVIDIA CUDA 或 Apple MPS）",
+        "zh_CN": "GPU（NVIDIA CUDA 或 Apple MPS）",
+        "en": "GPU (NVIDIA CUDA or Apple MPS)",
+    },
     "model.device.cpu": {"zh_TW": "CPU（很慢）", "zh_CN": "CPU（很慢）", "en": "CPU (slow)"},
     "model.device.no_gpu": {
-        "zh_TW": "找不到可用的 NVIDIA GPU，將使用 CPU。",
-        "zh_CN": "找不到可用的 NVIDIA GPU，将使用 CPU。",
-        "en": "No usable NVIDIA GPU found; the CPU will be used.",
+        "zh_TW": "找不到可用的 NVIDIA 或 Apple GPU，將使用 CPU。",
+        "zh_CN": "找不到可用的 NVIDIA 或 Apple GPU，将使用 CPU。",
+        "en": "No usable NVIDIA or Apple GPU found; the CPU will be used.",
     },
     "model.precision": {"zh_TW": "精度", "zh_CN": "精度", "en": "Precision"},
     "model.precision.hint": {

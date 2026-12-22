@@ -25,8 +25,8 @@ How it works and how it compares with Whisper: [blog post on Medium](https://med
 
 | You need | |
 | --- | --- |
-| System | Windows 10 or 11, 64-bit. For Linux, see [Run from source](#run-from-source) |
-| Graphics card | NVIDIA with 8 GB of memory or more (4 GB for the nano model), driver 570 or later. Without one it runs on the CPU, much slower |
+| System | Windows 10 or 11, 64-bit. For Linux or macOS, see [Run from source](#run-from-source) |
+| Graphics card | NVIDIA with 8 GB of memory or more (4 GB for the nano model), driver 570 or later; or an Apple silicon Mac, [from source](#run-from-source). Without one it runs on the CPU, much slower |
 | Disk space | About 13 GB. Delete the .zip files after installing to get back to about 10 GB |
 
 ## Features
@@ -82,7 +82,7 @@ Any model Ollama has installed can be chosen. Gemma 4 E4B is recommended because
 | It only uses the CPU and is slow | Update the NVIDIA driver to version 570 or later. |
 | The progress bar stops for a while | Usually laughter or a drawn-out sound being transcribed again; it continues on its own. |
 | The translation model list is empty | Start Ollama (it is in the Start menu), then press **Refresh**. |
-| Something else | The log is at `%LOCALAPPDATA%\CohereTranscribeGUI\app.log`. You can attach it to an issue; remove your file names from it first. |
+| Something else | The log is at `%LOCALAPPDATA%\CohereTranscribeGUI\app.log` (macOS: `~/Library/Preferences/CohereTranscribeGUI/app.log`). You can attach it to an issue; remove your file names from it first. |
 
 ## Accuracy compared with Whisper
 
@@ -115,7 +115,7 @@ cd cohere-transcribe-gui
 .\run_gui.ps1
 ```
 
-**Linux** (install uv with `curl -LsSf https://astral.sh/uv/install.sh | sh`):
+**Linux or macOS** (install uv with `curl -LsSf https://astral.sh/uv/install.sh | sh`):
 
 ```bash
 git clone https://github.com/nbswords/cohere-transcribe-gui.git
@@ -126,13 +126,14 @@ cd cohere-transcribe-gui
 
 With an older NVIDIA driver, set up with `-Torch cu126` (Linux: `--torch cu126`); without an NVIDIA card, use `cpu`.
 If the window does not open on Linux and the error mentions "xcb", run `sudo apt install libxcb-cursor0`.
+macOS needs an Apple silicon Mac (M1 or later) with macOS 14 or later, and uses its GPU (MPS). This is new and not yet tested on a real Mac, so please report problems. On a Mac with 8 GB of memory, choose nano on the **Model** page. There is no ready-to-run Mac app.
 
 <details>
 <summary>For developers</summary>
 
-- Tests: `.venv\Scripts\python -m unittest discover tests` (Linux: `.venv/bin/python`). None needs the model or a GPU.
+- Tests: `.venv\Scripts\python -m unittest discover tests` (Linux and macOS: `.venv/bin/python`). None needs the model or a GPU.
 - Build the Windows release: `.\packaging\build_exe.ps1 -Version 1.0.0`; it writes to `dist\v1.0.0\`.
-- Settings live in `%LOCALAPPDATA%\CohereTranscribeGUI` on Windows and `~/.config/CohereTranscribeGUI` on Linux.
+- Settings live in `%LOCALAPPDATA%\CohereTranscribeGUI` on Windows, `~/.config/CohereTranscribeGUI` on Linux, and `~/Library/Preferences/CohereTranscribeGUI` on macOS.
 - Models go in the standard Hugging Face cache; the Settings page can change the folder.
 - `transformers` is pinned to a tested development commit, because Cohere Transcribe 2.0 is not in a release yet.
 
