@@ -12,12 +12,10 @@ from typing import List
 
 from PySide6.QtCore import QLocale, QStandardPaths
 
-from cohere_asr.gpu import GPU
+from cohere_asr.load_options import DEFAULT_PRECISION, GPU
 from cohere_asr.model_ids import COHERE_MODEL_NAMES
-from cohere_asr.request import TranscriptionRequest
+from cohere_asr.request import TranscriptionRequest, VoiceDetection
 from cohere_asr.subtitle_writers import ExportOptions
-from cohere_asr.transcriber import DEFAULT_PRECISION
-from cohere_asr.voice_detection import VoiceDetection
 from subtitle_translation.languages import target_for_locale
 from subtitle_translation.recommendation import RECOMMENDED_MODEL
 

@@ -1,26 +1,43 @@
 # coding:utf-8
-"""Holds the loaded model and makes sure only one load runs at a time."""
+"""Loads the engine and the model in the background, and holds the loaded model."""
 
 import gc
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from PySide6.QtCore import QObject, Signal
 
-from cohere_asr.gpu import release_all_cached_memory
-from cohere_asr.transcriber import CohereTranscriber, LoadOptions
+from cohere_asr.load_options import LoadOptions
 
-from .workers import ModelLoadWorker
+from .workers import EngineLoadWorker, ModelLoadWorker
+
+if TYPE_CHECKING:
+    from cohere_asr.transcriber import CohereTranscriber
 
 
 class ModelSession(QObject):
+    engine_ready = Signal(bool)  # whether there is a usable graphics card
     loaded = Signal(object)  # CohereTranscriber
     failed = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.transcriber: Optional[CohereTranscriber] = None
+        self.transcriber: Optional["CohereTranscriber"] = None
         self.loaded_options: Optional[LoadOptions] = None  # what `transcriber` was loaded with
+        self._engine_worker: Optional[EngineLoadWorker] = None
         self._load_worker: Optional[ModelLoadWorker] = None
+
+    def load_engine(self) -> None:
+        """Start importing the engine, which every model load needs; call it once the window is open."""
+        worker = EngineLoadWorker(self)
+        worker.ready.connect(self.engine_ready)
+        worker.finished.connect(self._on_engine_worker_finished)
+        worker.finished.connect(worker.deleteLater)
+        self._engine_worker = worker
+        worker.start()
+
+    def is_busy(self) -> bool:
+        """Whether a background thread is loading the engine or a model."""
+        return self._engine_worker is not None or self.is_loading()
 
     def is_loading(self) -> bool:
         return self._load_worker is not None
@@ -41,12 +58,19 @@ class ModelSession(QObject):
         worker.start()
 
     def release(self) -> None:
+        had_model = self.transcriber is not None
         self.transcriber = None
         self.loaded_options = None
         gc.collect()
-        release_all_cached_memory()
+        if had_model:  # without one, importing the engine here would freeze the window for seconds
+            from cohere_asr.gpu import release_all_cached_memory
 
-    def _on_loaded(self, transcriber: CohereTranscriber, options: LoadOptions) -> None:
+            release_all_cached_memory()
+
+    def _on_engine_worker_finished(self) -> None:
+        self._engine_worker = None
+
+    def _on_loaded(self, transcriber: "CohereTranscriber", options: LoadOptions) -> None:
         self._load_worker = None
         self.transcriber = transcriber
         self.loaded_options = options

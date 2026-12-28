@@ -1,7 +1,6 @@
 # coding:utf-8
 """Load Cohere Transcribe 2.0 and turn audio files into subtitle lines."""
 
-from dataclasses import dataclass
 from functools import partial
 from typing import List, Optional
 
@@ -10,6 +9,7 @@ from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
 from . import gpu
 from .languages import SUPPORTED_LANGUAGES
+from .load_options import PRECISIONS, LoadOptions
 from .memory_fitting import MemoryFittingBatches
 from .model_files import local_model_dir
 from .progress import Stage, TranscriptionEvents
@@ -30,23 +30,12 @@ PIECES_PER_BATCH = 16
 # With less free, batches are halved until they fit, or Windows lends system memory and everything slows.
 MEMORY_FOR_A_FULL_BATCH_GIB = 2.0
 
-TORCH_DTYPES = {"float16": torch.float16, "bfloat16": torch.bfloat16, "float32": torch.float32}
-# The checkpoint ships in bfloat16. float16 is a little steadier across batch shapes but was
-# no more accurate on real recordings, so it stays an option rather than the default.
-DEFAULT_PRECISION = "bfloat16"
+TORCH_DTYPES = {name: getattr(torch, name) for name in PRECISIONS}
 
 
 def dtype_for(device: torch.device, precision: str) -> torch.dtype:
     """The chosen precision on a graphics card; the CPU always uses float32."""
     return torch.float32 if device.type == gpu.CPU else TORCH_DTYPES[precision]
-
-
-@dataclass(frozen=True)
-class LoadOptions:
-    model: str  # a Hugging Face repo id or a local model folder
-    device: str = gpu.GPU  # gpu.GPU or gpu.CPU
-    precision: str = DEFAULT_PRECISION
-    cache_dir: Optional[str] = None  # None: the standard Hugging Face cache
 
 
 class CohereTranscriber:

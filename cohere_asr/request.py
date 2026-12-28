@@ -5,10 +5,18 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .chinese_script import ChineseScript
-from .voice_detection import VoiceDetection
 from .word_grouping import LineStyle
 
 TRANSCRIPT_MODES = ("verbatim", "clean")
+
+
+@dataclass(frozen=True)
+class VoiceDetection:
+    """Silero VAD settings; see https://github.com/snakers4/silero-vad."""
+
+    threshold: float = 0.5
+    min_silence_ms: int = 1000
+    speech_pad_ms: int = 300
 
 
 @dataclass(frozen=True)

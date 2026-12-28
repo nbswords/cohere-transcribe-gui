@@ -5,13 +5,12 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout
 from qfluentwidgets import BodyLabel, ComboBox, PrimaryPushButton, PushButton
 
-from cohere_asr import gpu
+from cohere_asr.load_options import CPU, GPU, PRECISIONS, LoadOptions
 from cohere_asr.model_ids import COHERE_MODEL_NAMES, is_cohere_model
-from cohere_asr.transcriber import TORCH_DTYPES, LoadOptions
 
 from .i18n import tr
 from .settings import AppSettings
-from .widgets import FolderPicker, Page, option_row, select_by_data
+from .widgets import FolderPicker, Page, hint_label, option_row, select_by_data
 
 LOCAL_FOLDER_CHOICE = "local"
 MODEL_CHOICE_LABELS = {
@@ -51,13 +50,15 @@ class ModelPage(Page):
     def _build_runtime_card(self) -> None:
         rows = self.add_card()
         self.device = ComboBox()
-        self.device.addItem(tr("model.device.gpu"), userData=gpu.GPU)
-        self.device.addItem(tr("model.device.cpu"), userData=gpu.CPU)
-        gpu_hint = None if gpu.available_backend() else tr("model.device.no_gpu")
-        rows.addWidget(option_row(tr("model.device"), self.device, gpu_hint))
+        self.device.addItem(tr("model.device.gpu"), userData=GPU)
+        self.device.addItem(tr("model.device.cpu"), userData=CPU)
+        rows.addWidget(option_row(tr("model.device"), self.device))
+        self.no_gpu_hint = hint_label(tr("model.device.no_gpu"))
+        rows.addWidget(self.no_gpu_hint)
+        self.no_gpu_hint.hide()  # until the engine has looked for a graphics card
 
         self.precision = ComboBox()
-        for name in TORCH_DTYPES:
+        for name in PRECISIONS:
             self.precision.addItem(name, userData=name)
         rows.addWidget(option_row(tr("model.precision"), self.precision, tr("model.precision.hint")))
 
@@ -93,6 +94,9 @@ class ModelPage(Page):
         if self.model_choice.currentData() == LOCAL_FOLDER_CHOICE and not is_cohere_model(self.selected_model()):
             return tr("model.not_cohere")
         return ""
+
+    def show_gpu_found(self, found: bool) -> None:
+        self.no_gpu_hint.setVisible(not found)
 
     def show_status(self, text: str) -> None:
         self.status.setText(text)

@@ -3,14 +3,13 @@
 
 import logging
 from functools import partial
-from typing import List
+from typing import TYPE_CHECKING, List
 
 from PySide6.QtCore import QThread, Signal
 
-from cohere_asr.progress import Stage
+from cohere_asr.load_options import LoadOptions
+from cohere_asr.progress import Cancelled, Stage
 from cohere_asr.request import TranscriptionRequest
-from cohere_asr.shared_batches import Cancelled
-from cohere_asr.transcriber import CohereTranscriber, LoadOptions
 from cohere_asr.transcript import Transcript
 from subtitle_translation.line_translator import LineTranslator, TranslationStopped
 from subtitle_translation.ollama import OllamaClient, OllamaUnavailable
@@ -18,11 +17,35 @@ from subtitle_translation.ollama import OllamaClient, OllamaUnavailable
 from .progress_estimate import (STAGE_SHARES_WITH_VOICE_DETECTION, STAGE_SHARES_WITHOUT_VOICE_DETECTION,
                                 BatchProgress)
 
+# The engine (torch, transformers) takes seconds to import, so only the threads below import it,
+# never this module: the window opens first. Both start with the same module, so when the
+# two overlap, the second waits for the first instead of importing the same packages in another order.
+if TYPE_CHECKING:
+    from cohere_asr.transcriber import CohereTranscriber
 
 log = logging.getLogger(__name__)
 
 # macOS gives a new thread only 512 KB, too thin for PyTorch; Windows and Linux give megabytes.
 MODEL_THREAD_STACK_BYTES = 16 * 2**20
+
+
+class EngineLoadWorker(QThread):
+    """Imports the engine ahead of the first model load, so pressing Start does not wait for it."""
+
+    ready = Signal(bool)  # whether there is a usable graphics card
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setStackSize(MODEL_THREAD_STACK_BYTES)
+
+    def run(self) -> None:
+        try:
+            import cohere_asr.transcriber  # noqa: F401
+            from cohere_asr.gpu import available_backend
+
+            self.ready.emit(available_backend() is not None)
+        except Exception:  # loading a model meets the same error and shows it to the user
+            log.exception("the engine could not be loaded")
 
 
 class ModelLoadWorker(QThread):
@@ -36,6 +59,10 @@ class ModelLoadWorker(QThread):
 
     def run(self) -> None:
         try:
+            from cohere_asr.transcriber import CohereTranscriber
+            from cohere_asr.gpu import release_all_cached_memory
+
+            release_all_cached_memory()  # a load that failed earlier may have left some
             self.loaded.emit(CohereTranscriber(self.options))
         except Exception as error:  # shown to the user; the thread must not die silently
             self.failed.emit(f"{type(error).__name__}: {error}")
@@ -50,7 +77,7 @@ class TranscribeWorker(QThread):
     batch_done = Signal()
     batch_cancelled = Signal()
 
-    def __init__(self, transcriber: CohereTranscriber, paths: List[str], request: TranscriptionRequest, parent=None):
+    def __init__(self, transcriber: "CohereTranscriber", paths: List[str], request: TranscriptionRequest, parent=None):
         super().__init__(parent)
         self.setStackSize(MODEL_THREAD_STACK_BYTES)
         self.transcriber = transcriber

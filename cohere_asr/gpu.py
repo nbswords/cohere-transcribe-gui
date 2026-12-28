@@ -8,8 +8,7 @@ from typing import Optional
 
 import torch
 
-GPU = "gpu"
-CPU = "cpu"
+from .load_options import CPU, GPU
 
 
 def available_backend() -> Optional[str]:

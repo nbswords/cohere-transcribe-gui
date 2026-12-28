@@ -66,7 +66,8 @@ class CollectedTranscripts:
 def cohere_list_runner(repo, **request_options):
     """Each language's short clips as one list, the way the app runs a list of files; long files one by one."""
     from cohere_asr.request import TranscriptionRequest
-    from cohere_asr.transcriber import CohereTranscriber, LoadOptions
+    from cohere_asr.load_options import LoadOptions
+    from cohere_asr.transcriber import CohereTranscriber
     model = CohereTranscriber(LoadOptions(repo))
 
     def run_list(items):
@@ -82,7 +83,8 @@ def cohere_list_runner(repo, **request_options):
 
 def cohere_runner(repo, **request_options):
     from cohere_asr.request import TranscriptionRequest
-    from cohere_asr.transcriber import CohereTranscriber, LoadOptions
+    from cohere_asr.load_options import LoadOptions
+    from cohere_asr.transcriber import CohereTranscriber
     model = CohereTranscriber(LoadOptions(repo))
 
     def run(item):
@@ -92,7 +94,7 @@ def cohere_runner(repo, **request_options):
 
 
 def default_voice_detection():
-    from cohere_asr.voice_detection import VoiceDetection
+    from cohere_asr.request import VoiceDetection
     return VoiceDetection()
 
 

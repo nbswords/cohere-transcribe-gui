@@ -5,14 +5,14 @@ import logging
 import os
 import time
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 from PySide6.QtCore import Qt
 from qfluentwidgets import FluentIcon, FluentWindow, InfoBar, InfoBarPosition, MessageBox, NavigationItemPosition
 
 from cohere_asr.subtitle_readers import is_subtitle_file, read_all
 from cohere_asr.subtitle_writers import existing_targets, write_subtitles
-from cohere_asr.transcriber import CohereTranscriber, LoadOptions
+from cohere_asr.load_options import LoadOptions
 from cohere_asr.request import TranscriptionRequest
 from cohere_asr.transcript import Transcript
 from subtitle_translation.recommendation import MEMORY_FOR_TRANSLATION_GIB
@@ -21,12 +21,16 @@ from .app_icon import app_icon
 from .i18n import tr
 from .model_page import ModelPage
 from .model_session import ModelSession
+from .process_exit import exit_without_cleanup
 from .results_page import ResultsPage
 from .settings import AppSettings, save_settings
 from .settings_page import SettingsPage
 from .time_text import format_duration
 from .transcribe_page import TranscribePage
 from .workers import TranscribeWorker, TranslateWorker
+
+if TYPE_CHECKING:
+    from cohere_asr.transcriber import CohereTranscriber
 
 
 @dataclass(frozen=True)
@@ -74,6 +78,7 @@ class MainWindow(FluentWindow):
                              position=NavigationItemPosition.BOTTOM)
 
     def _connect_signals(self) -> None:
+        self.model.engine_ready.connect(self.model_page.show_gpu_found)
         self.model.loaded.connect(self._on_model_loaded)
         self.model.failed.connect(self._on_model_failed)
         self.model_page.load_requested.connect(self.load_model)
@@ -111,7 +116,7 @@ class MainWindow(FluentWindow):
             self.model.release()
             self.model_page.show_status(tr("model.status.none"))
 
-    def _on_model_loaded(self, transcriber: CohereTranscriber) -> None:
+    def _on_model_loaded(self, transcriber: "CohereTranscriber") -> None:
         self.model_page.unlock_controls()
         self.model_page.show_status(tr("model.status.loaded", model=os.path.basename(self.model_page.selected_model()),
                                        device=transcriber.device.type.upper(),
@@ -322,8 +327,8 @@ class MainWindow(FluentWindow):
         for page in self.pages:
             page.store_settings(self.settings)
         save_settings(self.settings, self.settings_file)
-        if self.transcribe_worker is not None or self.translate_worker is not None or self.model.is_loading():
-            # A model download cannot be interrupted, and a batch on the CPU can take minutes to
+        if self.transcribe_worker is not None or self.translate_worker is not None or self.model.is_busy():
+            # An import or a model download cannot be interrupted, and a batch on the CPU can take minutes to
             # reach a point where it stops (a translation batch, minutes), so waiting would leave a frozen window. Nothing is lost
             # by ending now: settings are saved, and an interrupted download resumes next time.
             self.end_process_now()
@@ -332,7 +337,7 @@ class MainWindow(FluentWindow):
     @staticmethod
     def end_process_now() -> None:
         logging.shutdown()
-        os._exit(0)
+        exit_without_cleanup()
 
     def _notify_success(self, content: str, title: str = "") -> None:
         InfoBar.success(title, content, duration=4000, position=InfoBarPosition.TOP_RIGHT, parent=self)

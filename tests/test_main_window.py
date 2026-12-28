@@ -3,12 +3,14 @@
 
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from dataclasses import replace
 from types import SimpleNamespace
+from unittest import mock
 
 if sys.platform != "darwin":  # on macOS the window needs a real native view, so the tests open one
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -80,6 +82,15 @@ class FakeLoadWorker(QThread):
         self.loaded.emit(FakeTranscriber())
 
 
+class FakeEngineWorker(QThread):
+    ready = Signal(bool)
+    finds_gpu = True
+
+    def run(self):
+        time.sleep(LOAD_SECONDS)
+        self.ready.emit(self.finds_gpu)
+
+
 def wait_until(condition, seconds=5.0):
     deadline = time.time() + seconds
     while not condition() and time.time() < deadline:
@@ -96,6 +107,9 @@ class WindowTestCase(unittest.TestCase):
         self.real_worker = model_session.ModelLoadWorker
         model_session.ModelLoadWorker = FakeLoadWorker
         FakeLoadWorker.started_loads = 0
+        engine_worker = mock.patch.object(model_session, "EngineLoadWorker", FakeEngineWorker)
+        engine_worker.start()
+        self.addCleanup(engine_worker.stop)
         self.folder = tempfile.TemporaryDirectory()
         self.window = MainWindow(AppSettings(), os.path.join(self.folder.name, "settings.json"))
         self.window.results_page.translation.client = FakeOllama()  # never the real server
@@ -103,7 +117,7 @@ class WindowTestCase(unittest.TestCase):
 
     def tearDown(self):
         # Closing with work still running ends the process, so let the fakes finish first.
-        wait_until(lambda: not self.window.model.is_loading() and self.window.transcribe_worker is None
+        wait_until(lambda: not self.window.model.is_busy() and self.window.transcribe_worker is None
                    and self.window.translate_worker is None)
         self.window.close()
         model_session.ModelLoadWorker = self.real_worker
@@ -176,6 +190,73 @@ class LifecycleTest(WindowTestCase):
         select_by_data(self.window.model_page.model_choice, "CohereLabs/cohere-transcribe-2.0-nano")
         self.press_start()
         self.assertTrue(wait_until(lambda: FakeLoadWorker.started_loads == 2))
+
+
+class StartupTest(unittest.TestCase):
+    def test_the_window_opens_without_loading_the_engine(self):
+        code = """
+import sys, tempfile, os
+from PySide6.QtWidgets import QApplication
+from cohere_gui.main_window import MainWindow
+from cohere_gui.settings import AppSettings
+app = QApplication([])
+window = MainWindow(AppSettings(), os.path.join(tempfile.gettempdir(), "never-saved.json"))
+window.show()
+app.processEvents()
+print("LOADED:", [name for name in ("torch", "transformers", "av", "onnxruntime") if name in sys.modules])
+"""
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8",
+                                cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assertIn("LOADED: []", result.stdout, result.stderr)
+
+
+class ProcessExitTest(unittest.TestCase):
+    def test_the_process_ends_at_once_and_reports_success(self):
+        code = ("import atexit; from cohere_gui.process_exit import exit_without_cleanup; "
+                "atexit.register(print, 'cleanup ran', flush=True); print('before', flush=True); "
+                "exit_without_cleanup(); print('after', flush=True)")
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                                cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assertEqual((result.returncode, result.stdout.split()), (0, ["before"]), result.stderr)
+
+
+class EngineLoadTest(WindowTestCase):
+    """The engine loads in the background once the window is open."""
+
+    def test_start_works_while_the_engine_is_still_loading(self):
+        self.window.model.load_engine()
+        self.press_start()
+        self.assertTrue(wait_until(lambda: self.window.results_page.transcripts))
+        self.assertEqual(FakeLoadWorker.started_loads, 1)
+
+    def test_closing_while_the_engine_loads_ends_at_once_with_settings_saved(self):
+        self.window.model.load_engine()
+        ended = []
+        self.window.end_process_now = lambda: ended.append(True)
+        self.window.close()
+        self.assertEqual(ended, [True])
+        self.assertTrue(os.path.isfile(self.window.settings_file))
+
+    def test_the_model_page_says_so_only_when_no_gpu_is_found(self):
+        for finds_gpu in (True, False):
+            with self.subTest(finds_gpu=finds_gpu), mock.patch.object(FakeEngineWorker, "finds_gpu", finds_gpu):
+                self.window.model.load_engine()
+                self.assertTrue(wait_until(lambda: not self.window.model.is_busy()))
+                self.assertEqual(self.window.model_page.no_gpu_hint.isHidden(), finds_gpu)
+
+    def test_an_engine_that_cannot_load_is_reported_when_the_model_loads(self):
+        from cohere_asr.load_options import LoadOptions
+        from cohere_gui.workers import EngineLoadWorker, ModelLoadWorker
+        errors, ready = [], []
+        engine_worker, model_worker = EngineLoadWorker(), ModelLoadWorker(LoadOptions("model"))
+        engine_worker.ready.connect(ready.append)
+        model_worker.failed.connect(errors.append)
+        with mock.patch.dict(sys.modules, {"cohere_asr.transcriber": None}), self.assertLogs("cohere_gui.workers", "ERROR"):
+            engine_worker.run()
+            model_worker.run()
+        self.assertEqual(ready, [])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("cohere_asr.transcriber", errors[0])
 
 
 class StartFixesTheBatchTest(WindowTestCase):

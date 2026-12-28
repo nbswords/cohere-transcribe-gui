@@ -14,7 +14,8 @@ from typing import Callable, List, Optional, Tuple
 import numpy as np
 
 from .audio import SAMPLING_RATE
-from .voice_detection import VoiceDetection, find_speech
+from .request import VoiceDetection
+from .voice_detection import find_speech
 
 # Below the processor's own 35 s limit, so it never splits a piece again.
 MAX_PIECE_SECONDS = 30.0

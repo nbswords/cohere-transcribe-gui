@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from cohere_gui.app_icon import app_icon
@@ -32,6 +33,7 @@ def main() -> int:
     translators = install_widget_translators(app, language)  # noqa: F841, kept alive while the app runs
     window = MainWindow(settings, settings_file)
     window.show()
+    QTimer.singleShot(0, window.model.load_engine)  # from the event loop, so the window is drawn first
     return app.exec()
 
 

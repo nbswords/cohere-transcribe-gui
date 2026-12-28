@@ -1,7 +1,6 @@
 # coding:utf-8
 """Find the stretches of audio that hold speech, with Silero VAD."""
 
-from dataclasses import dataclass
 from functools import lru_cache
 from typing import Callable, List
 
@@ -9,15 +8,7 @@ import numpy as np
 import torch
 
 from .audio import SAMPLING_RATE
-
-
-@dataclass(frozen=True)
-class VoiceDetection:
-    """Silero VAD settings; see https://github.com/snakers4/silero-vad."""
-
-    threshold: float = 0.5
-    min_silence_ms: int = 1000
-    speech_pad_ms: int = 300
+from .request import VoiceDetection
 
 
 def find_speech(audio: np.ndarray, settings: VoiceDetection, on_progress: Callable[[float], None]) -> List[dict]:

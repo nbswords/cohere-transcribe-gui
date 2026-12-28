@@ -38,6 +38,14 @@ class Page(ScrollArea):
         return rows
 
 
+def hint_label(text: str) -> CaptionLabel:
+    """Small grey text that explains a control."""
+    hint = CaptionLabel(text)
+    hint.setWordWrap(True)
+    hint.setTextColor("#666666", "#a0a0a0")
+    return hint
+
+
 def option_row(label: str, control: QWidget, hint: Optional[str] = None) -> QWidget:
     """A label (with an optional hint under it) on the left, its control on the right."""
     row = QWidget()
@@ -48,10 +56,7 @@ def option_row(label: str, control: QWidget, hint: Optional[str] = None) -> QWid
     texts.setSpacing(2)
     texts.addWidget(BodyLabel(label))
     if hint:
-        caption = CaptionLabel(hint)
-        caption.setWordWrap(True)
-        caption.setTextColor("#666666", "#a0a0a0")
-        texts.addWidget(caption)
+        texts.addWidget(hint_label(hint))
 
     line.addLayout(texts, stretch=1)
     line.addWidget(control, stretch=0, alignment=Qt.AlignmentFlag.AlignVCenter)

@@ -12,8 +12,7 @@ from qfluentwidgets import (BodyLabel, CaptionLabel, ComboBox, DoubleSpinBox, Li
 from cohere_asr.chinese_script import ChineseScript
 from cohere_asr.languages import LANGUAGE_NAMES
 from cohere_asr.progress import Stage
-from cohere_asr.voice_detection import VoiceDetection
-from cohere_asr.request import TRANSCRIPT_MODES, TranscriptionRequest
+from cohere_asr.request import TRANSCRIPT_MODES, TranscriptionRequest, VoiceDetection
 from cohere_asr.word_grouping import LineStyle
 
 from .i18n import tr

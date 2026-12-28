@@ -13,6 +13,10 @@ class Stage(Enum):
     TRANSCRIBING = "transcribing"
 
 
+class Cancelled(Exception):
+    """Ends a run whose `cancel_requested` said yes."""
+
+
 class TranscriptionEvents(Protocol):
     """Receives a run's news; files are numbered by their place in the list given to the run."""
 

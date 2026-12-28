@@ -15,7 +15,7 @@ from typing import Callable, Deque, Dict, List, Optional
 
 from .audio import SAMPLING_RATE, load_audio
 from .chinese_script import convert_lines
-from .progress import Stage, TranscriptionEvents
+from .progress import Cancelled, Stage, TranscriptionEvents
 from .request import TranscriptionRequest
 from .script_language import guess_language_from_text
 from .speech_chunks import AudioPiece, split_at_quiet_middle, split_into_pieces
@@ -31,10 +31,6 @@ MIN_SECONDS_TO_SPLIT_A_LOOP = 9.0
 
 # Takes pieces and returns each piece's transcript, in the same order.
 BatchRunner = Callable[[List[AudioPiece]], List[PieceTranscript]]
-
-
-class Cancelled(Exception):
-    pass
 
 
 @dataclass(eq=False)  # each open file is its own; two with equal fields are still different files
