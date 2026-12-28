@@ -4,12 +4,17 @@
 A batch gives the model the lines around each one as context. A small model sometimes merges,
 splits or renumbers lines; that batch is then translated line by line, so every translation stays
 on its own subtitle's time. A line that comes back untranslated is asked for once more on its own.
+
+Long repeats ("あああ…") are shortened before they are sent: nobody needs them translated in full, and they
+can make the model repeat itself without end. If it still does, that batch also goes line by line, and a
+line that does it on its own is left without a translation.
 """
 
 import re
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional
 
+from .chat import Chat, RunawayReply
 from .languages import SOURCE_NAMES_IN_ENGLISH, TARGET_LANGUAGES
 
 # Measured with 20: no batch of 300 sentences came back misnumbered with any of the three models tested.
@@ -17,7 +22,9 @@ LINES_PER_BATCH = 20
 NUMBERED_LINE = re.compile(r"^\s*(\d+)\s*[.．、:：)）]\s*(.*)$")
 JAPANESE_KANA = re.compile(r"[ぁ-ゖァ-ヺ]{2,}")
 
-Chat = Callable[[str], str]  # takes a prompt, returns the model's reply
+# Five repeats still read as a drawn-out sound, and none of the sounds tested made the model loop at that length.
+REPEATS_KEPT = 5
+LONG_REPEAT = re.compile(r"(\D{1,8}?)\1{%d,}" % REPEATS_KEPT)  # not digits: 1000000 must stay as it is
 
 
 class TranslationStopped(Exception):
@@ -32,28 +39,50 @@ class LineTranslator:
 
     def translate(self, texts: List[str], on_progress: Callable[[int], None] = lambda done: None,
                   should_stop: Callable[[], bool] = lambda: False) -> List[str]:
-        """One translation per text, in order. Raises TranslationStopped when asked to stop between batches."""
+        """One translation per text, in order; "" for a line the model could not translate.
+
+        Raises TranslationStopped when asked to stop.
+        """
+        texts = [shortened_repeats(text) for text in texts]
         translations: List[str] = []
         for start in range(0, len(texts), LINES_PER_BATCH):
             if should_stop():
                 raise TranslationStopped()
-            translations.extend(self._translate_batch(texts[start:start + LINES_PER_BATCH]))
+            translations.extend(self._translate_batch(texts[start:start + LINES_PER_BATCH], should_stop))
             on_progress(len(translations))
         return translations
 
-    def _translate_batch(self, texts: List[str]) -> List[str]:
-        translations = numbered_lines(self.chat(self._batch_prompt(texts)), len(texts))
+    def _translate_batch(self, texts: List[str], should_stop: Callable[[], bool]) -> List[str]:
+        translations = self._translate_together(texts)
         if translations is None:
-            translations = [self._translate_alone(text) for text in texts]
-        return [self._retried_if_untranslated(text, translation) for text, translation in zip(texts, translations)]
+            return self._translate_one_by_one(texts, should_stop)
+        return [self._translate_alone(text) if self._looks_untranslated(text, translation) else translation
+                for text, translation in zip(texts, translations)]
 
-    def _retried_if_untranslated(self, text: str, translation: str) -> str:
-        return self._translate_alone(text) if self._looks_untranslated(text, translation) else translation
+    def _translate_together(self, texts: List[str]) -> Optional[List[str]]:
+        try:
+            return numbered_lines(self.chat(self._batch_prompt(texts)), len(texts))
+        except RunawayReply:
+            return None
+
+    def _translate_one_by_one(self, texts: List[str], should_stop: Callable[[], bool]) -> List[str]:
+        translations = []
+        for text in texts:
+            if should_stop():
+                raise TranslationStopped()
+            translations.append(self._translate_alone(text))
+        return translations
 
     def _translate_alone(self, text: str) -> str:
-        return " ".join(self.chat(self._line_prompt(text)).split())
+        try:
+            translation = " ".join(self.chat(self._line_prompt(text)).split())
+        except RunawayReply:
+            return ""
+        return "" if _is_far_too_long(text, translation) else translation
 
     def _looks_untranslated(self, text: str, translation: str) -> bool:
+        if not translation or _is_far_too_long(text, translation):
+            return True
         if self.target_language.startswith(self.source_language or "?"):
             return False  # same language: a line may rightly stay as it was
         left_in_japanese = self.source_language == "ja" and bool(JAPANESE_KANA.search(translation))
@@ -72,6 +101,15 @@ class LineTranslator:
         target = TARGET_LANGUAGES[self.target_language].english_name
         source = SOURCE_NAMES_IN_ENGLISH.get(self.source_language)
         return f"from {source} into {target}" if source else f"into {target}"
+
+
+def shortened_repeats(text: str) -> str:
+    return LONG_REPEAT.sub(lambda match: match.group(1) * REPEATS_KEPT, text)
+
+
+def _is_far_too_long(text: str, translation: str) -> bool:
+    # Generous, as a few Chinese characters can take a whole English sentence.
+    return len(translation) > 200 + 10 * len(text)
 
 
 def numbered_lines(reply: str, count: int) -> Optional[List[str]]:

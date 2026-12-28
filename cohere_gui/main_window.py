@@ -25,9 +25,9 @@ from .process_exit import exit_without_cleanup
 from .results_page import ResultsPage
 from .settings import AppSettings, save_settings
 from .settings_page import SettingsPage
-from .time_text import format_duration
+from .time_text import format_duration, format_time
 from .transcribe_page import TranscribePage
-from .workers import TranscribeWorker, TranslateWorker
+from .workers import MissedLine, TranscribeWorker, TranslateWorker
 
 if TYPE_CHECKING:
     from cohere_asr.transcriber import CohereTranscriber
@@ -40,6 +40,13 @@ class PendingBatch:
 
 
 log = logging.getLogger(__name__)
+
+MISSED_LINES_LISTED = 8
+
+
+def _where(missed_lines: List[MissedLine]) -> str:
+    listed = [f"{os.path.basename(line.path)} {format_time(line.start)}" for line in missed_lines[:MISSED_LINES_LISTED]]
+    return "\n".join(listed + (["…"] if len(missed_lines) > MISSED_LINES_LISTED else []))
 
 
 class MainWindow(FluentWindow):
@@ -240,8 +247,7 @@ class MainWindow(FluentWindow):
         worker = TranslateWorker(panel.client, panel.chosen_model(), panel.chosen_target(), transcripts, self)
         worker.progress.connect(lambda path, done, total: panel.show_progress(os.path.basename(path), done, total))
         worker.file_done.connect(self.results_page.show_translated)
-        worker.all_done.connect(lambda count: self._notify_success(tr("translate.finished_detail", count=count),
-                                                                   title=tr("translate.finished")))
+        worker.all_done.connect(self._on_translation_done)
         worker.stopped.connect(lambda: self._notify_success("", title=tr("translate.stopped")))
         worker.failed.connect(lambda error: self._notify_error(error, title=tr("translate.failed")))
         worker.finished.connect(self._end_translation)
@@ -249,6 +255,13 @@ class MainWindow(FluentWindow):
         self.translate_worker = worker
         panel.show_running()
         worker.start()
+
+    def _on_translation_done(self, file_count: int, missed_lines: List[MissedLine]) -> None:
+        self._notify_success(tr("translate.finished_detail", count=file_count), title=tr("translate.finished"))
+        if missed_lines:
+            # Stays until closed: the times are for finding the lines in the table.
+            self._notify_warning(tr("translate.missed_lines", count=len(missed_lines), lines=_where(missed_lines)),
+                                 duration=-1)
 
     def stop_translation(self) -> None:
         if self.translate_worker is not None:
@@ -342,8 +355,8 @@ class MainWindow(FluentWindow):
     def _notify_success(self, content: str, title: str = "") -> None:
         InfoBar.success(title, content, duration=4000, position=InfoBarPosition.TOP_RIGHT, parent=self)
 
-    def _notify_warning(self, content: str) -> None:
-        InfoBar.warning("", content, duration=10000, position=InfoBarPosition.TOP_RIGHT, parent=self,
+    def _notify_warning(self, content: str, duration: int = 10000) -> None:
+        InfoBar.warning("", content, duration=duration, position=InfoBarPosition.TOP_RIGHT, parent=self,
                         orient=Qt.Orientation.Vertical)
 
     def _notify_error(self, content: str, title: str = "") -> None:

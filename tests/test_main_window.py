@@ -30,6 +30,7 @@ from cohere_gui.model_page import LOCAL_FOLDER_CHOICE  # noqa: E402
 from cohere_gui.settings import AppSettings  # noqa: E402
 from cohere_gui.widgets import select_by_data  # noqa: E402
 from cohere_gui.workers import TranscribeWorker  # noqa: E402
+from subtitle_translation.chat import RunawayReply  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 LOAD_SECONDS = 0.3
@@ -319,6 +320,24 @@ class ResultsEditTest(WindowTestCase):
         [path] = write_subtitles(results.all_transcripts(), options)
         with open(path, encoding="utf-8") as exported:
             self.assertEqual(exported.read(), "hello\n譯hello\n")
+
+    def test_lines_the_model_could_not_translate_are_reported_with_their_times(self):
+        lines = [SubtitleLine(1.0, 2.0, "hello"), SubtitleLine(65.0, 66.0, "stuck")]
+        self.window.results_page.add_transcript(Transcript("talk.wav", "en", 70.0, lines))
+        self.window.results_page.translation.refresh_models()
+        warnings = []
+        self.window._notify_warning = lambda content, **options: warnings.append(content)
+
+        def chat(model, prompt):
+            if "stuck" in prompt:
+                raise RunawayReply()
+            return "譯文"
+        with mock.patch.object(self.window.results_page.translation.client, "chat", chat, create=True):
+            self.window.results_page.translation.current_button.click()
+            self.assertTrue(wait_until(lambda: self.window.translate_worker is None))
+        self.assertEqual([line.translation for line in lines], ["譯文", ""])
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("talk.wav 0:01:05.000", warnings[0])
 
     def test_an_opened_subtitle_file_can_be_translated_and_exported_beside_it(self):
         srt = os.path.join(self.folder.name, "movie.srt")

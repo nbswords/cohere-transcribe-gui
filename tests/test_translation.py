@@ -7,7 +7,8 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from subtitle_translation.line_translator import LINES_PER_BATCH, LineTranslator, TranslationStopped
+from subtitle_translation.chat import RunawayReply
+from subtitle_translation.line_translator import LINES_PER_BATCH, LineTranslator, TranslationStopped, shortened_repeats
 from subtitle_translation.ollama import OllamaClient, OllamaUnavailable
 from subtitle_translation.recommendation import is_recommended
 
@@ -38,6 +39,20 @@ class FakeModel:
         return f"T{text}"
 
 
+class LoopingModel(FakeModel):
+    """Gets stuck repeating itself on the prompts `loops_on` picks."""
+
+    def __init__(self, loops_on):
+        super().__init__()
+        self.loops_on = loops_on
+
+    def __call__(self, prompt):
+        answer = super().__call__(prompt)
+        if self.loops_on(prompt):
+            raise RunawayReply()
+        return answer
+
+
 class LineTranslatorTest(unittest.TestCase):
     def test_lines_go_in_batches_and_come_back_in_order(self):
         model = FakeModel()
@@ -64,6 +79,39 @@ class LineTranslatorTest(unittest.TestCase):
         with self.assertRaises(TranslationStopped):
             LineTranslator(model, "ja", "en").translate(texts, should_stop=lambda: len(model.prompts) == 1)
         self.assertEqual(len(model.prompts), 1)
+
+    def test_a_batch_that_loops_is_translated_line_by_line(self):
+        model = LoopingModel(loops_on=lambda prompt: NUMBERED.search(prompt))
+        self.assertEqual(LineTranslator(model, "ja", "zh-Hant").translate(["one", "two"]), ["Tone", "Ttwo"])
+
+    def test_long_repeats_are_shortened_before_they_reach_the_model(self):
+        model = FakeModel()
+        translations = LineTranslator(model, "ja", "zh-Hant").translate(["one", "あ" * 60 + "!", "two"])
+        self.assertEqual(translations, ["Tone", "Tあああああ!", "Ttwo"])
+        self.assertFalse([prompt for prompt in model.prompts if "あ" * 6 in prompt])
+
+    def test_a_line_that_always_loops_is_left_empty_and_the_rest_translated(self):
+        model = LoopingModel(loops_on=lambda prompt: "bad" in prompt)
+        texts = ["one", "bad", "two"] + ["more"] * LINES_PER_BATCH
+        translations = LineTranslator(model, "en", "ja").translate(texts)
+        self.assertEqual(translations, ["Tone", "", "Ttwo"] + ["Tmore"] * LINES_PER_BATCH)
+
+    def test_a_reply_far_longer_than_its_line_is_not_a_translation(self):
+        def model(prompt):
+            return "blah " * 400
+        self.assertEqual(LineTranslator(model, "en", "ja").translate(["hi"]), [""])
+
+    def test_stopping_works_while_a_batch_goes_line_by_line(self):
+        model = LoopingModel(loops_on=lambda prompt: NUMBERED.search(prompt))
+        with self.assertRaises(TranslationStopped):
+            LineTranslator(model, "ja", "en").translate(["line"] * 10, should_stop=lambda: len(model.prompts) == 3)
+        self.assertEqual(len(model.prompts), 3)
+
+    def test_only_long_runs_of_repeats_are_shortened(self):
+        for text, shortened in (("あ" * 60, "あ" * 5), ("ああっ、" * 9 + "いや", "ああっ、" * 5 + "いや"),
+                                ("ははは", "ははは"), ("10000000", "10000000")):
+            with self.subTest(text=text):
+                self.assertEqual(shortened_repeats(text), shortened)
 
     def test_any_tag_of_the_recommended_model_is_marked(self):
         self.assertTrue(is_recommended("gemma4:e4b"))
@@ -94,16 +142,37 @@ class FakeOllamaHandler(BaseHTTPRequestHandler):
         pass
 
 
+def handler_answering(status, body):
+    class Handler(FakeOllamaHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self._reply(status, body)
+    return Handler
+
+
 class OllamaClientTest(unittest.TestCase):
-    def test_a_model_without_a_thinking_switch_is_asked_again_without_it(self):
-        server = HTTPServer(("127.0.0.1", 0), FakeOllamaHandler)
+    def client_of(self, handler):
+        server = HTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            client = OllamaClient(f"http://127.0.0.1:{server.server_port}")
-            self.assertEqual(client.chat("plain", "原文"), "譯文")
-        finally:
-            server.shutdown()
-            server.server_close()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return OllamaClient(f"http://127.0.0.1:{server.server_port}")
+
+    def test_a_reply_that_repeats_itself_is_told_apart_from_a_server_failure(self):
+        looped = handler_answering(500, {"error": "prediction aborted, token repeat limit reached"})
+        with self.assertRaises(RunawayReply):
+            self.client_of(looped).chat("model", "ああああ")
+        broken = handler_answering(500, {"error": "model runner has unexpectedly stopped"})
+        with self.assertRaises(OllamaUnavailable):
+            self.client_of(broken).chat("model", "原文")
+
+    def test_a_reply_cut_off_at_the_length_limit_is_a_runaway(self):
+        cut_off = handler_answering(200, {"message": {"content": "啊，啊，啊"}, "done_reason": "length"})
+        with self.assertRaises(RunawayReply):
+            self.client_of(cut_off).chat("model", "あ、あ、あ")
+
+    def test_a_model_without_a_thinking_switch_is_asked_again_without_it(self):
+        self.assertEqual(self.client_of(FakeOllamaHandler).chat("plain", "原文"), "譯文")
         self.assertEqual(["think" in body for body in FakeOllamaHandler.requests], [True, False])
 
     def test_no_server_is_reported_as_unavailable(self):

@@ -2,6 +2,7 @@
 """Background threads for the slow steps, so the window stays responsive."""
 
 import logging
+from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, List
 
@@ -134,11 +135,19 @@ class _SignalEvents:
         self.worker.progress.emit(fraction, stage.value, -1.0 if seconds_left is None else seconds_left)
 
 
+@dataclass(frozen=True)
+class MissedLine:
+    """A subtitle line the model could not translate."""
+
+    path: str
+    start: float
+
+
 class TranslateWorker(QThread):
     progress = Signal(str, int, int)  # file path, lines done, lines in the file
     file_done = Signal(object)  # Transcript, with its translations filled in
     failed = Signal(str)
-    all_done = Signal(int)  # files translated
+    all_done = Signal(int, object)  # files translated, and the MissedLines among them
     stopped = Signal()
 
     def __init__(self, client: OllamaClient, model: str, target_language: str, transcripts: List[Transcript],
@@ -149,6 +158,7 @@ class TranslateWorker(QThread):
         self.target_language = target_language
         self.transcripts = transcripts
         self.stop_was_requested = False
+        self.missed_lines: List[MissedLine] = []
 
     def stop(self) -> None:
         self.stop_was_requested = True
@@ -158,7 +168,7 @@ class TranslateWorker(QThread):
             for transcript in self.transcripts:
                 self._translate(transcript)
                 self.file_done.emit(transcript)
-            self.all_done.emit(len(self.transcripts))
+            self.all_done.emit(len(self.transcripts), self.missed_lines)
         except TranslationStopped:
             self.stopped.emit()
         except Exception as error:  # shown to the user; the thread must not die silently
@@ -177,6 +187,7 @@ class TranslateWorker(QThread):
             should_stop=lambda: self.stop_was_requested)
         for line, translation in zip(lines, translations):
             line.translation = translation
+        self.missed_lines += [MissedLine(transcript.source_path, line.start) for line in lines if not line.translation]
 
     def _release_model(self) -> None:
         try:
