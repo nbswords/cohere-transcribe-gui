@@ -187,7 +187,10 @@ class TranslateWorker(QThread):
             should_stop=lambda: self.stop_was_requested)
         for line, translation in zip(lines, translations):
             line.translation = translation
-        self.missed_lines += [MissedLine(transcript.source_path, line.start) for line in lines if not line.translation]
+        missed = [MissedLine(transcript.source_path, line.start) for line in lines if not line.translation]
+        for line in missed:
+            log.warning("no translation for the line at %.1f s of %s", line.start, line.path)
+        self.missed_lines += missed
 
     def _release_model(self) -> None:
         try:

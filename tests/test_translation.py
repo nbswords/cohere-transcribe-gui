@@ -166,6 +166,16 @@ class OllamaClientTest(unittest.TestCase):
         with self.assertRaises(OllamaUnavailable):
             self.client_of(broken).chat("model", "原文")
 
+    def test_a_reply_that_repeats_itself_is_asked_for_again_with_repeats_held_back(self):
+        class LoopsUnlessHeldBack(FakeOllamaHandler):
+            def do_POST(self):
+                options = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["options"]
+                if "repeat_penalty" in options:
+                    self._reply(200, {"message": {"content": "譯文"}, "done_reason": "stop"})
+                else:
+                    self._reply(500, {"error": "prediction aborted, token repeat limit reached"})
+        self.assertEqual(self.client_of(LoopsUnlessHeldBack).chat("model", "原文"), "譯文")
+
     def test_a_reply_cut_off_at_the_length_limit_is_a_runaway(self):
         cut_off = handler_answering(200, {"message": {"content": "啊，啊，啊"}, "done_reason": "length"})
         with self.assertRaises(RunawayReply):

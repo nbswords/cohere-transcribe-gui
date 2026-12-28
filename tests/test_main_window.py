@@ -333,8 +333,10 @@ class ResultsEditTest(WindowTestCase):
                 raise RunawayReply()
             return "譯文"
         with mock.patch.object(self.window.results_page.translation.client, "chat", chat, create=True):
-            self.window.results_page.translation.current_button.click()
-            self.assertTrue(wait_until(lambda: self.window.translate_worker is None))
+            with self.assertLogs("cohere_gui.workers", "WARNING") as logged:
+                self.window.results_page.translation.current_button.click()
+                self.assertTrue(wait_until(lambda: self.window.translate_worker is None))
+        self.assertIn("65.0", logged.output[0])
         self.assertEqual([line.translation for line in lines], ["譯文", ""])
         self.assertEqual(len(warnings), 1)
         self.assertIn("talk.wav 0:01:05.000", warnings[0])

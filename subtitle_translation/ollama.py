@@ -20,6 +20,9 @@ REPLY_TIMEOUT_SECONDS = 600
 # for thousands of tokens. A translation is about as long as its source, so a reply past this is stuck.
 MIN_REPLY_TOKENS_ALLOWED = 2048
 REPLY_TOKENS_ALLOWED_PER_PROMPT_CHARACTER = 2
+# Holds back repeats when a reply is asked for again after getting stuck. Every line found that got stuck came
+# through at 1.1, and laughter kept its repeats; other replies go without it, so they stay as they were measured.
+REPEAT_PENALTY_AFTER_A_LOOP = 1.1
 # Ollama's words for a reply it stopped because one token kept repeating.
 REPEATED_TOKEN_ERROR = "token repeat limit"
 
@@ -37,12 +40,19 @@ class OllamaClient:
         return sorted(model["name"] for model in reply.get("models", []))
 
     def chat(self, model: str, prompt: str) -> str:
-        """The model's reply; raises RunawayReply when it got stuck repeating itself."""
+        """The model's reply; raises RunawayReply when it got stuck repeating itself twice."""
+        try:
+            return self._ask(model, prompt)
+        except RunawayReply:
+            return self._ask(model, prompt, repeat_penalty=REPEAT_PENALTY_AFTER_A_LOOP)
+
+    def _ask(self, model: str, prompt: str, **extra_options: float) -> str:
         body = {"model": model, "messages": [{"role": "user", "content": prompt}], "stream": False,
                 # Thinking models (Gemma 4, Qwen 3.5) think by default: slower, and a translation needs none.
                 "think": False,
                 # Temperature 0, so a translation is repeatable and the model does not drift from the source.
-                "options": {"temperature": 0, "num_ctx": CONTEXT_TOKENS, "num_predict": _reply_tokens_allowed(prompt)}}
+                "options": {"temperature": 0, "num_ctx": CONTEXT_TOKENS, "num_predict": _reply_tokens_allowed(prompt),
+                            **extra_options}}
         try:
             reply = self._request("POST", "/api/chat", body, timeout=REPLY_TIMEOUT_SECONDS)
         except _ThinkNotSupported:
