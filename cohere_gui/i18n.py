@@ -309,6 +309,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "zh_CN": "已翻译 {count} 个文件。导出前可以在“字幕内容”选择原文、译文或两行。",
         "en": "Translated {count} files. Before exporting, choose original, translation or both under Subtitle text.",
     },
+    "translate.kept_lines": {
+        "zh_TW": "「{name}」已翻好的前 {count} 句有保留下來。",
+        "zh_CN": "“{name}”已翻好的前 {count} 句已保留。",
+        "en": "The first {count} lines of {name} were translated and are kept.",
+    },
     "translate.missed_lines": {
         "zh_TW": "有 {count} 句模型翻不出來，譯文先留空，可以在表格裡自己補上：\n{lines}",
         "zh_CN": "有 {count} 句模型翻不出来，译文先留空，可以在表格里自己补上：\n{lines}",

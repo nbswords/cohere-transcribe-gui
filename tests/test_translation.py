@@ -62,6 +62,11 @@ class LineTranslatorTest(unittest.TestCase):
         self.assertEqual(len(model.prompts), 3)
         self.assertIn("from Japanese into Traditional Chinese (Taiwan)", model.prompts[0])
 
+    def test_each_batch_is_handed_over_as_soon_as_it_is_translated(self):
+        batches = []
+        LineTranslator(FakeModel(), "ja", "en").translate(["line"] * (LINES_PER_BATCH + 5), on_batch=batches.append)
+        self.assertEqual(batches, [["Tline"] * LINES_PER_BATCH, ["Tline"] * 5])
+
     def test_a_misnumbered_batch_is_translated_line_by_line(self):
         model = FakeModel(misnumber_batches=True)
         translations = LineTranslator(model, "en", "ja").translate(["one", "two"])

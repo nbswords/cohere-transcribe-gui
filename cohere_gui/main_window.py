@@ -247,6 +247,7 @@ class MainWindow(FluentWindow):
         worker = TranslateWorker(panel.client, panel.chosen_model(), panel.chosen_target(), transcripts, self)
         worker.progress.connect(lambda path, done, total: panel.show_progress(os.path.basename(path), done, total))
         worker.file_done.connect(self.results_page.show_translated)
+        worker.file_interrupted.connect(self._on_translation_interrupted)
         worker.all_done.connect(self._on_translation_done)
         worker.stopped.connect(lambda: self._notify_success("", title=tr("translate.stopped")))
         worker.failed.connect(lambda error: self._notify_error(error, title=tr("translate.failed")))
@@ -255,6 +256,10 @@ class MainWindow(FluentWindow):
         self.translate_worker = worker
         panel.show_running()
         worker.start()
+
+    def _on_translation_interrupted(self, transcript: Transcript, lines_kept: int) -> None:
+        self.results_page.show_translated(transcript)
+        self._notify_warning(tr("translate.kept_lines", name=os.path.basename(transcript.source_path), count=lines_kept))
 
     def _on_translation_done(self, file_count: int, missed_lines: List[MissedLine]) -> None:
         self._notify_success(tr("translate.finished_detail", count=file_count), title=tr("translate.finished"))

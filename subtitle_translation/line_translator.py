@@ -37,19 +37,20 @@ class LineTranslator:
     source_language: str  # the transcript's language code; empty when not known
     target_language: str  # a key of TARGET_LANGUAGES
 
-    def translate(self, texts: List[str], on_progress: Callable[[int], None] = lambda done: None,
+    def translate(self, texts: List[str], on_batch: Callable[[List[str]], None] = lambda translations: None,
                   should_stop: Callable[[], bool] = lambda: False) -> List[str]:
         """One translation per text, in order; "" for a line the model could not translate.
 
-        Raises TranslationStopped when asked to stop.
+        `on_batch` gets each batch's translations as they are ready, so they survive a later failure. Raises TranslationStopped when asked to stop.
         """
         texts = [shortened_repeats(text) for text in texts]
         translations: List[str] = []
         for start in range(0, len(texts), LINES_PER_BATCH):
             if should_stop():
                 raise TranslationStopped()
-            translations.extend(self._translate_batch(texts[start:start + LINES_PER_BATCH], should_stop))
-            on_progress(len(translations))
+            batch = self._translate_batch(texts[start:start + LINES_PER_BATCH], should_stop)
+            translations.extend(batch)
+            on_batch(batch)
         return translations
 
     def _translate_batch(self, texts: List[str], should_stop: Callable[[], bool]) -> List[str]:

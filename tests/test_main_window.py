@@ -31,6 +31,8 @@ from cohere_gui.settings import AppSettings  # noqa: E402
 from cohere_gui.widgets import select_by_data  # noqa: E402
 from cohere_gui.workers import TranscribeWorker  # noqa: E402
 from subtitle_translation.chat import RunawayReply  # noqa: E402
+from subtitle_translation.line_translator import LINES_PER_BATCH  # noqa: E402
+from subtitle_translation.ollama import OllamaUnavailable  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 LOAD_SECONDS = 0.3
@@ -362,6 +364,53 @@ class ResultsEditTest(WindowTestCase):
     def test_the_word_timing_switch_exports_word_timed_files(self):
         self.window.results_page.word_timing.setChecked(True)
         self.assertIs(self.window.results_page.export_options().renderers, WORD_TIMED_RENDERERS)
+
+
+class InterruptedTranslationTest(WindowTestCase):
+    """A translation that ends early keeps the batches it finished."""
+
+    def setUp(self):
+        super().setUp()
+        self.lines = [SubtitleLine(float(i), i + 1.0, f"line {i}", translation="old") for i in range(LINES_PER_BATCH * 3)]
+        self.window.results_page.add_transcript(Transcript("talk.wav", "en", 60.0, self.lines))
+        self.window.results_page.translation.refresh_models()
+        self.warnings = []
+        self.window._notify_warning = lambda content, **options: self.warnings.append(content)
+
+    def translate_until_second_batch(self, on_second_batch):
+        client = self.window.results_page.translation.client
+        answer, prompts = client.chat, []
+
+        def chat(model, prompt):
+            prompts.append(prompt)
+            if len(prompts) == 2:
+                on_second_batch()
+            return answer(model, prompt)
+        client.chat = chat
+        self.window.results_page.translation.current_button.click()
+        self.assertTrue(wait_until(lambda: self.window.translate_worker is None))
+
+    def assert_kept(self, count):
+        translations = [line.translation for line in self.lines]
+        self.assertEqual(translations[:count], [f"譯line {i}" for i in range(count)])
+        self.assertEqual(translations[count:], ["old"] * (len(self.lines) - count))
+        self.assertEqual(self.window.results_page.table.item(0, TRANSLATION_COLUMN).text(), "譯line 0")
+        self.assertEqual(self.warnings, [tr("translate.kept_lines", name="talk.wav", count=count)])
+
+    def test_a_failure_keeps_the_finished_batches(self):
+        errors = []
+        self.window._notify_error = lambda content, **options: errors.append(content)
+
+        def ollama_quits():
+            raise OllamaUnavailable("connection refused")
+        with self.assertLogs("cohere_gui.workers", "ERROR"):
+            self.translate_until_second_batch(ollama_quits)
+        self.assert_kept(LINES_PER_BATCH)
+        self.assertEqual(len(errors), 1)
+
+    def test_stopping_keeps_the_finished_batches(self):
+        self.translate_until_second_batch(self.window.stop_translation)
+        self.assert_kept(LINES_PER_BATCH * 2)
 
 
 class ChineseInterfaceTest(WindowTestCase):

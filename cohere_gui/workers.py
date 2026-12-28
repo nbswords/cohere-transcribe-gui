@@ -146,6 +146,7 @@ class MissedLine:
 class TranslateWorker(QThread):
     progress = Signal(str, int, int)  # file path, lines done, lines in the file
     file_done = Signal(object)  # Transcript, with its translations filled in
+    file_interrupted = Signal(object, int)  # Transcript, and how many of its lines were translated before the end
     failed = Signal(str)
     all_done = Signal(int, object)  # files translated, and the MissedLines among them
     stopped = Signal()
@@ -181,12 +182,22 @@ class TranslateWorker(QThread):
         # A line cleared in the table is deleted on export, so it is not sent to the model.
         lines = [line for line in transcript.lines if line.text.strip()]
         translator = LineTranslator(partial(self.client.chat, self.model), transcript.language, self.target_language)
-        translations = translator.translate(
-            [line.text for line in lines],
-            on_progress=lambda done: self.progress.emit(transcript.source_path, done, len(lines)),
-            should_stop=lambda: self.stop_was_requested)
-        for line, translation in zip(lines, translations):
-            line.translation = translation
+        done = 0
+
+        def keep(translations: List[str]) -> None:
+            nonlocal done
+            for line, translation in zip(lines[done:], translations):
+                line.translation = translation
+            done += len(translations)
+            self.progress.emit(transcript.source_path, done, len(lines))
+
+        try:
+            translator.translate([line.text for line in lines], on_batch=keep,
+                                 should_stop=lambda: self.stop_was_requested)
+        except Exception:
+            if done:
+                self.file_interrupted.emit(transcript, done)
+            raise
         missed = [MissedLine(transcript.source_path, line.start) for line in lines if not line.translation]
         for line in missed:
             log.warning("no translation for the line at %.1f s of %s", line.start, line.path)
