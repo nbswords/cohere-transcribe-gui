@@ -5,6 +5,9 @@ A batch gives the model the lines around each one as context. A small model some
 splits or renumbers lines; that batch is then translated line by line, so every translation stays
 on its own subtitle's time. A line that comes back untranslated is asked for once more on its own.
 
+A line asked for on its own is still shown with the lines around it: many short lines mean nothing certain
+without them (배 is a ship or a stomach, シコシコ a chewy noodle or something else entirely).
+
 Long repeats ("あああ…") are shortened before they are sent: nobody needs them translated in full, and they
 can make the model repeat itself without end. If it still does, that batch also goes line by line, and a
 line that does it on its own is left without a translation.
@@ -19,6 +22,7 @@ from .languages import SOURCE_NAMES_IN_ENGLISH, TARGET_LANGUAGES
 
 # Measured with 20: no batch of 300 sentences came back misnumbered with any of the three models tested.
 LINES_PER_BATCH = 20
+LINES_SHOWN_ON_EACH_SIDE = 5
 NUMBERED_LINE = re.compile(r"^\s*(\d+)\s*[.．、:：)）]\s*(.*)$")
 JAPANESE_KANA = re.compile(r"[ぁ-ゖァ-ヺ]{2,}")
 
@@ -51,17 +55,18 @@ class LineTranslator:
         for start in range(0, len(texts), LINES_PER_BATCH):
             if should_stop():
                 raise TranslationStopped()
-            batch = self._translate_batch(texts[start:start + LINES_PER_BATCH], should_stop)
+            positions = range(start, min(start + LINES_PER_BATCH, len(texts)))
+            batch = self._translate_batch(texts, positions, should_stop)
             translations.extend(batch)
             on_batch(batch)
         return translations
 
-    def _translate_batch(self, texts: List[str], should_stop: Callable[[], bool]) -> List[str]:
-        translations = self._translate_together(texts)
+    def _translate_batch(self, texts: List[str], positions: range, should_stop: Callable[[], bool]) -> List[str]:
+        translations = self._translate_together([texts[position] for position in positions])
         if translations is None:
-            return self._translate_one_by_one(texts, should_stop)
-        return [self._translate_alone(text) if self._looks_untranslated(text, translation) else translation
-                for text, translation in zip(texts, translations)]
+            return self._translate_one_by_one(texts, positions, should_stop)
+        return [self._translate_alone(texts, position) if self._looks_untranslated(texts[position], translation)
+                else translation for position, translation in zip(positions, translations)]
 
     def _translate_together(self, texts: List[str]) -> Optional[List[str]]:
         try:
@@ -69,17 +74,25 @@ class LineTranslator:
         except RunawayReply:
             return None
 
-    def _translate_one_by_one(self, texts: List[str], should_stop: Callable[[], bool]) -> List[str]:
+    def _translate_one_by_one(self, texts: List[str], positions: range,
+                              should_stop: Callable[[], bool]) -> List[str]:
         translations = []
-        for text in texts:
+        for position in positions:
             if should_stop():
                 raise TranslationStopped()
-            translations.append(self._translate_alone(text))
+            translations.append(self._translate_alone(texts, position))
         return translations
 
-    def _translate_alone(self, text: str) -> str:
+    def _translate_alone(self, texts: List[str], position: int) -> str:
+        text = texts[position]
+        # The lines around it can be what makes the model loop, so the line gets a second chance without them.
+        return (self._one_line_reply(text, self._line_in_context_prompt(texts, position))
+                or self._one_line_reply(text, self._line_prompt(text)))
+
+    def _one_line_reply(self, text: str, prompt: str) -> str:
+        """The translation of `text` in the reply to `prompt`; "" when the reply is no use."""
         try:
-            translation = " ".join(self.chat(self._line_prompt(text)).split())
+            translation = " ".join(self.chat(prompt).split())
         except RunawayReply:
             return ""
         return "" if _is_far_too_long(text, translation) else translation
@@ -97,6 +110,13 @@ class LineTranslator:
         return (f"Translate each numbered line below {self._direction()}. Keep the numbers. Write exactly one "
                 "translated line for each numbered line, in the same order; do not merge or split lines. "
                 f"Output only the translations, with no notes.\n\n{numbered}")
+
+    def _line_in_context_prompt(self, texts: List[str], position: int) -> str:
+        first = max(0, position - LINES_SHOWN_ON_EACH_SIDE)
+        around = "\n".join(texts[first:position + LINES_SHOWN_ON_EACH_SIDE + 1])
+        return (f"These are consecutive subtitle lines, for context only:\n{around}\n\n"
+                f"Translate only the line below {self._direction()}, by what it means there. "
+                f"Output only its translation, with no notes.\n\n{texts[position]}")
 
     def _line_prompt(self, text: str) -> str:
         return f"Translate this subtitle line {self._direction()}. Output only the translation, with no notes.\n\n{text}"

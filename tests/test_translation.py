@@ -89,6 +89,19 @@ class LineTranslatorTest(unittest.TestCase):
         model = LoopingModel(loops_on=lambda prompt: NUMBERED.search(prompt))
         self.assertEqual(LineTranslator(model, "ja", "zh-Hant").translate(["one", "two"]), ["Tone", "Ttwo"])
 
+    def test_a_line_translated_on_its_own_is_shown_with_the_lines_around_it(self):
+        model = LoopingModel(loops_on=lambda prompt: NUMBERED.search(prompt))
+        texts = [f"line {number};" for number in range(LINES_PER_BATCH + 10)]
+        LineTranslator(model, "ja", "en").translate(texts)
+        first_of_second_batch = next(prompt for prompt in model.prompts if prompt.endswith(f"\n\n{texts[LINES_PER_BATCH]}"))
+        for distance, shown in ((-6, False), (-5, True), (-1, True), (1, True), (5, True), (6, False)):
+            with self.subTest(distance=distance):
+                self.assertEqual(texts[LINES_PER_BATCH + distance] in first_of_second_batch, shown)
+
+    def test_a_line_that_loops_among_the_lines_around_it_is_asked_for_without_them(self):
+        model = LoopingModel(loops_on=lambda prompt: "bad" in prompt)
+        self.assertEqual(LineTranslator(model, "en", "ja").translate(["one", "bad"]), ["Tone", ""])
+
     def test_long_repeats_are_shortened_before_they_reach_the_model(self):
         model = FakeModel()
         translations = LineTranslator(model, "ja", "zh-Hant").translate(["one", "あ" * 60 + "!", "two"])
