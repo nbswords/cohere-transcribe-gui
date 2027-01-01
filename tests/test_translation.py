@@ -113,7 +113,8 @@ class LineTranslatorTest(unittest.TestCase):
         self.assertEqual(len(model.prompts), 3)
 
     def test_only_long_runs_of_repeats_are_shortened(self):
-        for text, shortened in (("あ" * 60, "あ" * 5), ("ああっ、" * 9 + "いや", "ああっ、" * 5 + "いや"),
+        for text, shortened in (("あ" * 60, "あ" * 5), ("ああっ、" * 9 + "いや", "ああっ、" * 2 + "いや"),
+                                ("ドキ" * 7, "ドキドキ"), ("두근" * 7, "두근두근"), ("ドキ" * 3, "ドキ" * 3),
                                 ("ははは", "ははは"), ("10000000", "10000000")):
             with self.subTest(text=text):
                 self.assertEqual(shortened_repeats(text), shortened)

@@ -23,8 +23,11 @@ NUMBERED_LINE = re.compile(r"^\s*(\d+)\s*[.．、:：)）]\s*(.*)$")
 JAPANESE_KANA = re.compile(r"[ぁ-ゖァ-ヺ]{2,}")
 
 # Five repeats still read as a drawn-out sound, and none of the sounds tested made the model loop at that length.
-REPEATS_KEPT = 5
-LONG_REPEAT = re.compile(r"(\D{1,8}?)\1{%d,}" % REPEATS_KEPT)  # not digits: 1000000 must stay as it is
+LETTERS_KEPT = 5
+# A word said twice is how Japanese and Korean write such words (ドキドキ, 두근두근). Said five times, the model took
+# some for a mere noise and spelled out a sound instead of the meaning.
+WORDS_KEPT = 2
+LONG_REPEAT = re.compile(r"(\D{1,8}?)\1{5,}")  # not digits: 1000000 must stay as it is
 
 
 class TranslationStopped(Exception):
@@ -105,7 +108,12 @@ class LineTranslator:
 
 
 def shortened_repeats(text: str) -> str:
-    return LONG_REPEAT.sub(lambda match: match.group(1) * REPEATS_KEPT, text)
+    return LONG_REPEAT.sub(_shortened_repeat, text)
+
+
+def _shortened_repeat(repeat: re.Match) -> str:
+    repeated = repeat.group(1)
+    return repeated * (LETTERS_KEPT if len(repeated) == 1 else WORDS_KEPT)
 
 
 def _is_far_too_long(text: str, translation: str) -> bool:
