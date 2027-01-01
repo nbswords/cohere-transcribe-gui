@@ -4,20 +4,21 @@
 import logging
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, List, Optional
 
 from PySide6.QtCore import Qt
 from qfluentwidgets import FluentIcon, FluentWindow, InfoBar, InfoBarPosition, MessageBox, NavigationItemPosition
 
 from cohere_asr.subtitle_readers import is_subtitle_file, read_all
-from cohere_asr.subtitle_writers import existing_targets, write_subtitles
+from cohere_asr.subtitle_writers import ExportOptions, existing_targets, output_base_paths, write_subtitles
 from cohere_asr.load_options import LoadOptions
 from cohere_asr.request import TranscriptionRequest
 from cohere_asr.transcript import Transcript
 from subtitle_translation.recommendation import MEMORY_FOR_TRANSLATION_GIB
 
 from .app_icon import app_icon
+from .export_name import ask_base_path
 from .i18n import tr
 from .model_page import ModelPage
 from .model_session import ModelSession
@@ -306,7 +307,11 @@ class MainWindow(FluentWindow):
         # Output names are given out over every result, so exporting one file alone picks the same
         # name ("talk (2)") as exporting all of them, and never another recording's file.
         everything = self.results_page.all_transcripts()
-        if not self._may_replace(existing_targets(transcripts, options, everything)):
+        if len(transcripts) == 1:
+            options = self._named_by_user(transcripts[0], options, everything)
+            if options is None:
+                return
+        elif not self._may_replace(existing_targets(transcripts, options, everything)):
             return
         try:
             written = write_subtitles(transcripts, options, everything)
@@ -315,6 +320,18 @@ class MainWindow(FluentWindow):
             self._notify_error(str(error), title=tr("results.export_failed"))
             return
         self._notify_success("\n".join(written), title=tr("results.exported", count=len(written)))
+
+    def _named_by_user(self, transcript: Transcript, options: ExportOptions,
+                       everything: List[Transcript]) -> Optional[ExportOptions]:
+        """The options with the name the user chose for this file; None when they cancel."""
+        base_path = output_base_paths(options, everything)[transcript.source_path]
+        while True:
+            base_path = ask_base_path(self, base_path, options.formats)
+            if base_path is None:
+                return None
+            named = replace(options, chosen_base_paths={transcript.source_path: base_path})
+            if self._may_replace(existing_targets([transcript], named)):
+                return named
 
     def _may_replace(self, existing: List[str]) -> bool:
         """Ask before an export replaces files, which may hold the user's own corrections."""

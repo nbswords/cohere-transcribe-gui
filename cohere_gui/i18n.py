@@ -323,6 +323,11 @@ STRINGS: Dict[str, Dict[str, str]] = {
     "translate.failed": {"zh_TW": "翻譯失敗", "zh_CN": "翻译失败", "en": "Translation failed"},
     "results.export_current": {"zh_TW": "匯出目前檔案", "zh_CN": "导出当前文件", "en": "Export this file"},
     "results.export_all": {"zh_TW": "匯出全部", "zh_CN": "导出全部", "en": "Export all"},
+    "results.name_title": {
+        "zh_TW": "為字幕檔命名（會存成 {formats}）",
+        "zh_CN": "为字幕文件命名（会存成 {formats}）",
+        "en": "Name the subtitles (saved as {formats})",
+    },
     "results.no_format": {"zh_TW": "請至少勾選一種格式。", "zh_CN": "请至少勾选一种格式。", "en": "Pick at least one format."},
     "results.exported": {"zh_TW": "已匯出 {count} 個檔案", "zh_CN": "已导出 {count} 个文件", "en": "Exported {count} files"},
     "results.replace_title": {

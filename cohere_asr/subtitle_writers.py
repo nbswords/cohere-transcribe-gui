@@ -28,6 +28,8 @@ class ExportOptions:
     encoding: str = "utf-8"
     renderers: Mapping[str, "Renderer"] = field(default_factory=lambda: RENDERERS)  # or WORD_TIMED_RENDERERS
     text: SubtitleText = SubtitleText.ORIGINAL
+    # Output paths without extension that the user chose, by source path; the others are named after their source.
+    chosen_base_paths: Mapping[str, str] = field(default_factory=dict)
 
 
 def write_subtitles(transcripts: List[Transcript], options: ExportOptions,
@@ -52,11 +54,16 @@ def existing_targets(transcripts: List[Transcript], options: ExportOptions,
 
 def _planned_files(transcripts: List[Transcript], options: ExportOptions,
                    named_among: List[Transcript]) -> List[Tuple[Transcript, str, str]]:
-    sources = [transcript.source_path for transcript in named_among]
-    base_of = dict(zip(sources, unique_base_paths(sources, options.output_dir)))
+    base_of = output_base_paths(options, named_among)
     return [(transcript, f"{base_of[transcript.source_path]}.{subtitle_format}", subtitle_format)
             for transcript in transcripts
             for subtitle_format in options.formats]
+
+
+def output_base_paths(options: ExportOptions, named_among: List[Transcript]) -> Dict[str, str]:
+    """Each source path's output path without extension."""
+    sources = [transcript.source_path for transcript in named_among]
+    return {**dict(zip(sources, unique_base_paths(sources, options.output_dir))), **options.chosen_base_paths}
 
 
 def _without_empty_lines(transcript: Transcript) -> Transcript:

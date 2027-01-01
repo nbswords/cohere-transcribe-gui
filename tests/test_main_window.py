@@ -418,6 +418,55 @@ class ResultsEditTest(WindowTestCase):
         self.assertIs(self.window.results_page.export_options().renderers, WORD_TIMED_RENDERERS)
 
 
+class ExportNameTest(WindowTestCase):
+    def setUp(self):
+        super().setUp()
+        self.window._notify_success = lambda *args, **options: None
+        for name in ("one", "two"):
+            source = os.path.join(self.folder.name, f"{name}.mp4")
+            self.window.results_page.add_transcript(Transcript(source, "en", 1.0, [SubtitleLine(0.0, 1.0, name)]))
+        for name, box in self.window.results_page.format_boxes.items():
+            box.setChecked(name in ("srt", "vtt"))
+        self.suggested = []
+
+    def export_with_answers(self, button, *typed_names):
+        answers = iter(typed_names)
+
+        def ask(parent, title, suggested, *args, **options):
+            self.suggested.append(os.path.basename(suggested))
+            name = next(answers)
+            return (f"{self.folder.name}/{name}" if name else "", "")
+        with mock.patch("cohere_gui.export_name.QFileDialog.getSaveFileName", ask):
+            button.click()
+
+    def files(self):
+        return sorted(name for name in os.listdir(self.folder.name) if name.endswith((".srt", ".vtt")))
+
+    def test_one_file_is_saved_under_the_name_the_user_types(self):
+        for typed in ("two.chinese.srt", "two.chinese"):
+            with self.subTest(typed=typed), mock.patch.object(MessageBox, "exec", return_value=True):
+                self.export_with_answers(self.window.results_page.export_current, typed)
+                self.assertEqual(self.files(), ["two.chinese.srt", "two.chinese.vtt"])
+        self.assertEqual(self.suggested, ["two.srt"] * 2)
+
+    def test_keeping_an_existing_file_goes_back_to_naming(self):
+        export = self.window.results_page.export_current
+        self.export_with_answers(export, "two.srt")
+        with mock.patch.object(MessageBox, "exec", return_value=False) as question:
+            self.export_with_answers(export, "two.srt", "second version.srt")
+        self.assertEqual(question.call_count, 1)
+        self.assertEqual(self.files(), ["second version.srt", "second version.vtt", "two.srt", "two.vtt"])
+
+    def test_cancelling_the_naming_writes_nothing(self):
+        self.export_with_answers(self.window.results_page.export_current, "")
+        self.assertEqual(self.files(), [])
+
+    def test_several_files_are_named_after_their_sources_without_asking(self):
+        self.export_with_answers(self.window.results_page.export_all)
+        self.assertEqual(self.suggested, [])
+        self.assertEqual(self.files(), ["one.srt", "one.vtt", "two.srt", "two.vtt"])
+
+
 class InterruptedTranslationTest(WindowTestCase):
     """A translation that ends early keeps the batches it finished."""
 

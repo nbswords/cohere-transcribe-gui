@@ -36,7 +36,7 @@ How it works and how it compares with Whisper: [blog post on Medium](https://med
 - Exports SRT, VTT, TXT, LRC, ASS and SMI
 - Karaoke: ASS that colours each word as it is sung (PotPlayer, mpv, VLC) and LRC with a time on every word (foobar2000 and other music players)
 - Translates subtitles on your own computer with any model in [Ollama](https://ollama.com), and exports the translation alone or under the original line
-- Opens existing SRT, VTT, ASS and LRC subtitles to edit or translate them; exports never overwrite the opened file
+- Opens existing SRT, VTT, ASS and LRC subtitles to edit or translate them; exports never overwrite the opened file unless you say so
 - Lets you fix subtitle text and times before exporting
 - Can convert Chinese to Traditional (Taiwan wording) or Simplified
 - Interface in English, 繁體中文 and 简体中文
@@ -48,7 +48,7 @@ It does not label speakers (the model cannot).
 ![The Transcribe page](docs/images/transcribe-en.png)
 
 1. **Transcribe**: add files (or drag them onto the window), pick the language, press **Start**.
-2. **Results & export**: check the subtitles and double-click to fix them. Tick the formats and export; subtitles are saved next to the original files.
+2. **Results & export**: check the subtitles and double-click to fix them. Tick the formats and export. **Export this file** lets you choose the name, so you can keep several versions; **Export all** names each file after its original and saves it next to it.
 3. **Model** (optional): switch to the faster nano model, or to the CPU.
 4. **Settings** (gear, bottom left): interface language and light or dark theme.
 

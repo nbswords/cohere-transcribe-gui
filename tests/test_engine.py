@@ -168,6 +168,14 @@ class SubtitleWritersTest(unittest.TestCase):
         self.assertEqual(len(set(map(os.path.normcase, bases))), 3)
         self.assertEqual(bases[1], os.path.join("/out", "talk (2)"))
 
+    def test_a_name_the_user_chose_is_used_for_every_format(self):
+        with tempfile.TemporaryDirectory() as folder:
+            chosen = os.path.join(folder, "elsewhere", "talk.chinese")
+            options = ExportOptions(["srt", "txt"], folder, chosen_base_paths={self.transcript.source_path: chosen})
+            written = write_subtitles([self.transcript], options)
+            self.assertEqual(written, [f"{chosen}.srt", f"{chosen}.txt"])
+            self.assertEqual(existing_targets([self.transcript], options), written)
+
     def test_existing_targets_lists_the_files_an_export_would_replace(self):
         with tempfile.TemporaryDirectory() as folder:
             options = ExportOptions(["srt", "txt"], folder)
