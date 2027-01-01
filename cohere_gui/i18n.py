@@ -357,6 +357,16 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "en": "Settings are saved in: {path}",
     },
 
+    # closing the window while work runs
+    "closing.title": {"zh_TW": "還沒做完，要關閉嗎？", "zh_CN": "还没做完，要关闭吗？", "en": "Close before the work is done?"},
+    "closing.what_is_lost": {
+        "zh_TW": "轉錄或翻譯還在進行。現在關閉會中斷，還沒匯出的內容也會不見。",
+        "zh_CN": "转录或翻译还在进行。现在关闭会中断，还没导出的内容也会丢失。",
+        "en": "A transcription or translation is still running. Closing now stops it, and anything not exported is lost.",
+    },
+    "closing.keep_running": {"zh_TW": "繼續執行", "zh_CN": "继续运行", "en": "Keep running"},
+    "closing.close": {"zh_TW": "仍要關閉", "zh_CN": "仍要关闭", "en": "Close anyway"},
+
     # shared
     "common.error": {"zh_TW": "錯誤", "zh_CN": "错误", "en": "Error"},
     "common.choose_folder": {"zh_TW": "選擇資料夾", "zh_CN": "选择文件夹", "en": "Choose a folder"},

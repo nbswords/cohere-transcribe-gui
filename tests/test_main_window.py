@@ -16,8 +16,10 @@ from unittest import mock
 if sys.platform != "darwin":  # on macOS the window needs a real native view, so the tests open one
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QThread, Signal  # noqa: E402
+from PySide6.QtCore import Qt, QThread, QTimer, Signal  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
+from qfluentwidgets import MessageBox  # noqa: E402
 
 import cohere_gui.model_session as model_session  # noqa: E402
 from cohere_asr.progress import Stage  # noqa: E402
@@ -194,6 +196,55 @@ class LifecycleTest(WindowTestCase):
         select_by_data(self.window.model_page.model_choice, "CohereLabs/cohere-transcribe-2.0-nano")
         self.press_start()
         self.assertTrue(wait_until(lambda: FakeLoadWorker.started_loads == 2))
+
+
+class ClosingWhileWorkRunsTest(WindowTestCase):
+    def setUp(self):
+        super().setUp()
+        self.ended, self.questions = [], []
+        self.window.end_process_now = lambda: self.ended.append(True)
+        self.window.show()
+
+    def close_and_answer(self, answer):
+        def answer_question():
+            for question in filter(MessageBox.isVisible, self.window.findChildren(MessageBox)):
+                self.questions.append(question.titleLabel.text())
+                answer(question)
+        QTimer.singleShot(50, answer_question)
+        closed = self.window.close()
+        QTest.qWait(60)  # lets the timer fire when nothing was asked
+        return closed
+
+    def test_enter_and_escape_both_keep_the_work_running(self):
+        for key in (Qt.Key.Key_Return, Qt.Key.Key_Escape):
+            with self.subTest(key=key):
+                self.press_start()
+                self.assertFalse(self.close_and_answer(lambda question: QTest.keyClick(self.window.focusWidget(), key)))
+                self.assertEqual(self.ended, [])
+                self.assertTrue(wait_until(lambda: not self.window.transcribe_page.running))
+        self.assertEqual(len(self.questions), 2)
+        self.assertTrue(self.window.results_page.transcripts)
+
+    def test_agreeing_ends_the_work(self):
+        self.press_start()
+        self.close_and_answer(lambda question: question.cancelButton.click())
+        self.assertEqual(self.ended, [True])
+
+    def test_a_translation_is_asked_about_too(self):
+        reply_may_come = threading.Event()
+        self.addCleanup(reply_may_come.set)
+        translation = self.window.results_page.translation
+        translation.client.chat = lambda model, prompt: str(reply_may_come.wait(5))
+        self.window.results_page.add_transcript(Transcript("talk.wav", "en", 1.0, [SubtitleLine(0.0, 1.0, "hi")]))
+        translation.refresh_models()
+        translation.current_button.click()
+        self.assertFalse(self.close_and_answer(lambda question: question.yesButton.click()))
+        self.assertEqual(len(self.questions), 1)
+        reply_may_come.set()
+
+    def test_nothing_is_asked_when_no_work_runs(self):
+        self.assertTrue(self.close_and_answer(lambda question: question.yesButton.click()))
+        self.assertEqual(self.questions, [])
 
 
 class StartupTest(unittest.TestCase):
@@ -420,6 +471,7 @@ class InterruptedTranslationTest(WindowTestCase):
         client.chat = lambda model, prompt: str(reply_may_come.wait(5))
         client.release = lambda model, timeout=0: happened.append("model freed")
         self.window.end_process_now = lambda: happened.append("process ended")
+        self.window._agrees_to_lose_running_work = lambda: True
         self.window.results_page.translation.current_button.click()
         self.window.close()
         self.assertEqual(happened, ["model freed", "process ended"])

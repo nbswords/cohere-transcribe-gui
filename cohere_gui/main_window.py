@@ -342,6 +342,9 @@ class MainWindow(FluentWindow):
             self.open_subtitles(subtitles)
 
     def closeEvent(self, event) -> None:
+        if self._user_work_is_running() and not self._agrees_to_lose_running_work():
+            event.ignore()
+            return
         for page in self.pages:
             page.store_settings(self.settings)
         save_settings(self.settings, self.settings_file)
@@ -354,6 +357,22 @@ class MainWindow(FluentWindow):
                 self.translate_worker.abandon()
             self.end_process_now()
         super().closeEvent(event)
+
+    def _user_work_is_running(self) -> bool:
+        return any(work is not None for work in (self.transcribe_worker, self.translate_worker, self.pending_batch))
+
+    def _agrees_to_lose_running_work(self) -> bool:
+        # The question is drawn inside the window, so a window closed from the taskbar must be visible to ask it.
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        question = MessageBox(tr("closing.title"), tr("closing.what_is_lost"), self)
+        # The highlighted button, which Enter presses, keeps the work. Escape rejects the question as the other
+        # button does, so only a click on that button counts as agreeing.
+        question.yesButton.setText(tr("closing.keep_running"))
+        question.cancelButton.setText(tr("closing.close"))
+        agreed = []
+        question.cancelButton.clicked.connect(lambda: agreed.append(True))
+        question.exec()
+        return bool(agreed)
 
     @staticmethod
     def end_process_now() -> None:
