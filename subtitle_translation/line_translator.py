@@ -5,6 +5,9 @@ A batch gives the model the lines around each one as context. A small model some
 splits or renumbers lines; that batch is then translated line by line, so every translation stays
 on its own subtitle's time. A line that comes back untranslated is asked for once more on its own.
 
+A batch is also shown the one before it with its translations, so a name or a term keeps its translation from
+batch to batch.
+
 A line asked for on its own is still shown with the lines around it: many short lines mean nothing certain
 without them (배 is a ship or a stomach, シコシコ a chewy noodle or something else entirely).
 
@@ -15,7 +18,7 @@ line that does it on its own is left without a translation.
 
 import re
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .chat import Chat, RunawayReply
 from .languages import SOURCE_NAMES_IN_ENGLISH, TARGET_LANGUAGES
@@ -56,21 +59,32 @@ class LineTranslator:
             if should_stop():
                 raise TranslationStopped()
             positions = range(start, min(start + LINES_PER_BATCH, len(texts)))
-            batch = self._translate_batch(texts, positions, should_stop)
+            earlier = [pair for pair in list(zip(texts, translations))[-LINES_PER_BATCH:] if pair[1]]
+            batch = self._translate_batch(texts, positions, earlier, should_stop)
             translations.extend(batch)
             on_batch(batch)
         return translations
 
-    def _translate_batch(self, texts: List[str], positions: range, should_stop: Callable[[], bool]) -> List[str]:
-        translations = self._translate_together([texts[position] for position in positions])
+    def _translate_batch(self, texts: List[str], positions: range, earlier: List[Tuple[str, str]],
+                         should_stop: Callable[[], bool]) -> List[str]:
+        translations = self._translate_together([texts[position] for position in positions], earlier)
         if translations is None:
             return self._translate_one_by_one(texts, positions, should_stop)
         return [self._translate_alone(texts, position) if self._looks_untranslated(texts[position], translation)
                 else translation for position, translation in zip(positions, translations)]
 
-    def _translate_together(self, texts: List[str]) -> Optional[List[str]]:
+    def _translate_together(self, texts: List[str], earlier: List[Tuple[str, str]]) -> Optional[List[str]]:
+        # The earlier lines can be what makes the model fail, so the batch gets a second chance without them.
+        prompts = [self._batch_prompt_after(earlier, texts)] if earlier else []
+        for prompt in prompts + [self._batch_prompt(texts)]:
+            translations = self._batch_reply(prompt, len(texts))
+            if translations is not None:
+                return translations
+        return None
+
+    def _batch_reply(self, prompt: str, count: int) -> Optional[List[str]]:
         try:
-            return numbered_lines(self.chat(self._batch_prompt(texts)), len(texts))
+            return numbered_lines(self.chat(prompt), count)
         except RunawayReply:
             return None
 
@@ -106,10 +120,17 @@ class LineTranslator:
         return left_in_japanese or translation.strip() == text.strip()
 
     def _batch_prompt(self, texts: List[str]) -> str:
-        numbered = "\n".join(f"{number}. {text}" for number, text in enumerate(texts, start=1))
+        return f"{self._batch_instructions()}\n\n{_numbered(texts)}"
+
+    def _batch_prompt_after(self, earlier: List[Tuple[str, str]], texts: List[str]) -> str:
+        translated = "\n".join(f"{text} => {translation}" for text, translation in earlier)
+        return (f"{self._batch_instructions()}\n\nEarlier lines and their translations, only for keeping names and "
+                f"terms the same:\n{translated}\n\nLines to translate:\n{_numbered(texts)}")
+
+    def _batch_instructions(self) -> str:
         return (f"Translate each numbered line below {self._direction()}. Keep the numbers. Write exactly one "
                 "translated line for each numbered line, in the same order; do not merge or split lines. "
-                f"Output only the translations, with no notes.\n\n{numbered}")
+                "Output only the translations, with no notes.")
 
     def _line_in_context_prompt(self, texts: List[str], position: int) -> str:
         first = max(0, position - LINES_SHOWN_ON_EACH_SIDE)
@@ -125,6 +146,10 @@ class LineTranslator:
         target = TARGET_LANGUAGES[self.target_language].english_name
         source = SOURCE_NAMES_IN_ENGLISH.get(self.source_language)
         return f"from {source} into {target}" if source else f"into {target}"
+
+
+def _numbered(texts: List[str]) -> str:
+    return "\n".join(f"{number}. {text}" for number, text in enumerate(texts, start=1))
 
 
 def shortened_repeats(text: str) -> str:

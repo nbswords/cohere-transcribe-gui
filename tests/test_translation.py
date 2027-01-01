@@ -102,6 +102,27 @@ class LineTranslatorTest(unittest.TestCase):
         model = LoopingModel(loops_on=lambda prompt: "bad" in prompt)
         self.assertEqual(LineTranslator(model, "en", "ja").translate(["one", "bad"]), ["Tone", ""])
 
+    def test_a_batch_is_shown_how_the_one_before_it_was_translated(self):
+        model = FakeModel()
+        texts = [f"line {number};" for number in range(LINES_PER_BATCH * 3)]
+        LineTranslator(model, "ja", "en").translate(texts)
+        first, second, third = model.prompts
+        self.assertNotIn("=>", first)
+        self.assertIn("line 0; => Tline 0;\n", second)
+        self.assertIn("line 20; => Tline 20;\n", third)
+        self.assertNotIn("line 0;", third)
+
+    def test_a_batch_that_fails_with_the_one_before_it_shown_is_tried_without_it(self):
+        model = LoopingModel(loops_on=lambda prompt: "=>" in prompt)
+        texts = [f"line {number};" for number in range(LINES_PER_BATCH * 2)]
+        self.assertEqual(LineTranslator(model, "ja", "en").translate(texts), [f"T{text}" for text in texts])
+        self.assertEqual(len(model.prompts), 3)
+
+    def test_a_line_without_a_translation_is_not_shown_to_the_next_batch(self):
+        model = LoopingModel(loops_on=lambda prompt: "bad" in prompt)
+        LineTranslator(model, "en", "ja").translate(["bad"] + ["good"] * LINES_PER_BATCH)
+        self.assertNotIn("bad", model.prompts[-1])
+
     def test_long_repeats_are_shortened_before_they_reach_the_model(self):
         model = FakeModel()
         translations = LineTranslator(model, "ja", "zh-Hant").translate(["one", "あ" * 60 + "!", "two"])

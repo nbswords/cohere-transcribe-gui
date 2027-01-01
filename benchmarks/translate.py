@@ -109,7 +109,9 @@ class CountingChat:
     def __call__(self, prompt):
         reply = self.chat(prompt)
         if prompt.startswith(BATCH_PROMPT_START):  # a one-line prompt can hold a sentence that starts "1."
-            line_count = sum(bool(NUMBERED_LINE.match(line)) for line in prompt.splitlines())
+            # Only the last part: the earlier lines shown before it can start with a number of their own.
+            lines_to_translate = prompt.rpartition("\n\n")[2].splitlines()
+            line_count = sum(bool(NUMBERED_LINE.match(line)) for line in lines_to_translate)
             self.batches += 1
             self.misnumbered += numbered_lines(reply, line_count) is None
         return reply
