@@ -5,6 +5,7 @@ Only the standard library is used, so the app gains no dependency for an optiona
 """
 
 import json
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -25,6 +26,9 @@ REPLY_TOKENS_ALLOWED_PER_PROMPT_CHARACTER = 2
 REPEAT_PENALTY_AFTER_A_LOOP = 1.1
 # Ollama's words for a reply it stopped because one token kept repeating.
 REPEATED_TOKEN_ERROR = "token repeat limit"
+# A character outside the model's vocabulary comes as its UTF-8 bytes, and Ollama passes them on spelled out:
+# "<0xE8><0xAB><0x82>" for 諂.
+SPELLED_OUT_BYTES = re.compile(r"(?:<0x[0-9A-F]{2}>)+")
 
 
 class OllamaUnavailable(Exception):
@@ -60,7 +64,7 @@ class OllamaClient:
             reply = self._request("POST", "/api/chat", body, timeout=REPLY_TIMEOUT_SECONDS)
         if reply.get("done_reason") == "length":
             raise RunawayReply("the reply reached its length limit")
-        return reply["message"]["content"]
+        return SPELLED_OUT_BYTES.sub(_characters_of_bytes, reply["message"]["content"])
 
     def release(self, model: str) -> None:
         """Unload the model now instead of after Ollama's idle timeout, so transcription gets the memory back."""
@@ -86,6 +90,13 @@ class OllamaClient:
 
 def _reply_tokens_allowed(prompt: str) -> int:
     return max(MIN_REPLY_TOKENS_ALLOWED, REPLY_TOKENS_ALLOWED_PER_PROMPT_CHARACTER * len(prompt))
+
+
+def _characters_of_bytes(spelled_out: re.Match) -> str:
+    try:
+        return bytes.fromhex(re.sub("<0x|>", "", spelled_out.group())).decode("utf-8")
+    except UnicodeDecodeError:
+        return spelled_out.group()
 
 
 class _ThinkNotSupported(Exception):

@@ -186,6 +186,12 @@ class OllamaClientTest(unittest.TestCase):
         with self.assertRaises(RunawayReply):
             self.client_of(cut_off).chat("model", "あ、あ、あ")
 
+    def test_characters_written_as_bytes_are_put_back_together(self):
+        for written, meant in (("<0xE8><0xAB><0x82>媚", "諂媚"), ("好<0xE8><0xAB>", "好<0xE8><0xAB>")):
+            with self.subTest(written=written):
+                model = handler_answering(200, {"message": {"content": written}, "done_reason": "stop"})
+                self.assertEqual(self.client_of(model).chat("model", "原文"), meant)
+
     def test_a_model_without_a_thinking_switch_is_asked_again_without_it(self):
         self.assertEqual(self.client_of(FakeOllamaHandler).chat("plain", "原文"), "譯文")
         self.assertEqual(["think" in body for body in FakeOllamaHandler.requests], [True, False])
