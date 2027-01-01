@@ -135,6 +135,10 @@ class _SignalEvents:
         self.worker.progress.emit(fraction, stage.value, -1.0 if seconds_left is None else seconds_left)
 
 
+# Ollama answers in milliseconds; one that hangs must not keep the closing window open.
+SECONDS_TO_FREE_THE_MODEL_ON_CLOSING = 2
+
+
 @dataclass(frozen=True)
 class MissedLine:
     """A subtitle line the model could not translate."""
@@ -163,6 +167,11 @@ class TranslateWorker(QThread):
 
     def stop(self) -> None:
         self.stop_was_requested = True
+
+    def abandon(self) -> None:
+        """Free the model's memory from the caller's thread, for when the process ends before this one can."""
+        self.stop()
+        self._release_model(timeout=SECONDS_TO_FREE_THE_MODEL_ON_CLOSING)
 
     def run(self) -> None:
         try:
@@ -203,8 +212,8 @@ class TranslateWorker(QThread):
             log.warning("no translation for the line at %.1f s of %s", line.start, line.path)
         self.missed_lines += missed
 
-    def _release_model(self) -> None:
+    def _release_model(self, **options: float) -> None:
         try:
-            self.client.release(self.model)
+            self.client.release(self.model, **options)
         except OllamaUnavailable:  # nothing held, or Ollama already gone: no memory to give back
             pass

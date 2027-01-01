@@ -66,9 +66,9 @@ class OllamaClient:
             raise RunawayReply("the reply reached its length limit")
         return SPELLED_OUT_BYTES.sub(_characters_of_bytes, reply["message"]["content"])
 
-    def release(self, model: str) -> None:
+    def release(self, model: str, timeout: float = 30) -> None:
         """Unload the model now instead of after Ollama's idle timeout, so transcription gets the memory back."""
-        self._request("POST", "/api/generate", {"model": model, "keep_alive": 0}, timeout=30)
+        self._request("POST", "/api/generate", {"model": model, "keep_alive": 0}, timeout=timeout)
 
     def _request(self, method: str, path: str, body: Optional[dict] = None, timeout: float = 30) -> dict:
         data = json.dumps(body).encode("utf-8") if body is not None else None

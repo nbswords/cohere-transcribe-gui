@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from dataclasses import replace
@@ -67,7 +68,7 @@ class FakeOllama:
     def chat(self, model, prompt):
         return "\n".join(f"{number}. 譯{text}" for number, text in re.findall(r"^(\d+)\. (.*)$", prompt, re.MULTILINE))
 
-    def release(self, model):
+    def release(self, model, timeout=0):
         pass
 
 
@@ -411,6 +412,17 @@ class InterruptedTranslationTest(WindowTestCase):
     def test_stopping_keeps_the_finished_batches(self):
         self.translate_until_second_batch(self.window.stop_translation)
         self.assert_kept(LINES_PER_BATCH * 2)
+
+    def test_closing_frees_the_translation_model_before_the_process_ends(self):
+        happened, reply_may_come = [], threading.Event()
+        self.addCleanup(reply_may_come.set)
+        client = self.window.results_page.translation.client
+        client.chat = lambda model, prompt: str(reply_may_come.wait(5))
+        client.release = lambda model, timeout=0: happened.append("model freed")
+        self.window.end_process_now = lambda: happened.append("process ended")
+        self.window.results_page.translation.current_button.click()
+        self.window.close()
+        self.assertEqual(happened, ["model freed", "process ended"])
 
 
 class ChineseInterfaceTest(WindowTestCase):

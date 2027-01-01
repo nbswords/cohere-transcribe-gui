@@ -349,6 +349,9 @@ class MainWindow(FluentWindow):
             # An import or a model download cannot be interrupted, and a batch on the CPU can take minutes to
             # reach a point where it stops (a translation batch, minutes), so waiting would leave a frozen window. Nothing is lost
             # by ending now: settings are saved, and an interrupted download resumes next time.
+            if self.translate_worker is not None:
+                # Ollama is another program: it would hold the model in graphics memory for minutes more.
+                self.translate_worker.abandon()
             self.end_process_now()
         super().closeEvent(event)
 
